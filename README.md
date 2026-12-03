@@ -1,4 +1,11 @@
-# naaljs — naal (நாள்)
+# naaljs.io
+
+*naal (நாள்) means “day” in Tamil.*
+
+```bash
+npm i naaljs
+```
+
 
 **Dates, done right.** A small, immutable, timezone-aware date library with a Day.js-compatible API.
 Time zones, every locale, relative time, durations, custom parsing and business days are built in:
