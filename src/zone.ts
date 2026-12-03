@@ -39,7 +39,10 @@ export function parseOffset(str: string): number | undefined {
   if (str === 'Z' || str === 'z') return 0
   const m = FIXED_RE.exec(str) ?? /^([+-])(\d{2})$/.exec(str)
   if (!m) return undefined
-  const mins = Number(m[2]) * 60 + Number(m[3] ?? 0)
+  const h = Number(m[2])
+  const min = Number(m[3] ?? 0)
+  if (h > 23 || min > 59) return undefined // RFC 9557 / Temporal limit: ±23:59
+  const mins = h * 60 + min
   return m[1] === '-' ? -mins : mins
 }
 
@@ -88,7 +91,8 @@ const validZones = new Map<string, string>()
 
 /** Canonicalise a zone id, throwing RangeError for unknown zones. */
 export function normalizeZone(zone: string | undefined | null): string {
-  if (zone == null || zone === '' || zone === 'local') return 'local'
+  if (zone == null || zone === 'local') return 'local'
+  if (typeof zone !== 'string' || zone.trim() === '') throw new RangeError(`naal: unknown time zone ${JSON.stringify(zone)}`)
   const cached = validZones.get(zone)
   if (cached) return cached
   let out: string

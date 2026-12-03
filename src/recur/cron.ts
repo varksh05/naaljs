@@ -134,9 +134,16 @@ export class Cron extends Schedule {
       const up = item.toUpperCase()
       let m: RegExpExecArray | null
       if (up === 'L') this.#domX.last.push(0)
-      else if ((m = /^L-(\d+)$/.exec(up))) this.#domX.last.push(Number(m[1]))
+      else if ((m = /^L-(\d+)$/.exec(up))) {
+        if (Number(m[1]) > 30) throw new RangeError(`naal: invalid cron day of month "${item}" (L-n needs n from 0 to 30)`)
+        this.#domX.last.push(Number(m[1]))
+      }
       else if (up === 'LW') this.#domX.lastWeekday = true
-      else if ((m = /^(\d+)W$/.exec(up))) this.#domX.nearestWeekday.push(Number(m[1]))
+      else if ((m = /^(\d+)W$/.exec(up))) {
+        const n = Number(m[1])
+        if (n < 1 || n > 31) throw new RangeError(`naal: invalid cron day of month "${item}" (nW needs n from 1 to 31)`)
+        this.#domX.nearestWeekday.push(n)
+      }
       else domPlain.push(item)
     }
     this.#dom = domPlain.length ? parseField(domPlain.join(','), 'day of month', 1, 31) : { values: new Set(), any: false }

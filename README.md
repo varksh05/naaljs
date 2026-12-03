@@ -24,7 +24,8 @@ naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A'
 **Contents:** [Rules to know](#rules-to-know) · [Common tasks](#common-tasks) ·
 [Recurring events and cron](#recurring-events-and-cron) · [Backend and frontend](#backend-and-frontend) ·
 [API reference](#api-reference) · [Errors](#errors-and-invalid-input) · [Coming from Day.js](#coming-from-dayjs) ·
-[Performance](#performance) · [Compatibility](#compatibility)
+[Conventions](#conventions-and-limitations) · [Comparison](#compared-with-other-libraries) · [Performance](#performance) ·
+[Compatibility](#compatibility)
 
 ---
 
@@ -638,6 +639,55 @@ Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and rem
 
 ---
 
+## Conventions and limitations
+
+**Conventions** (tested in `test/edge-cases.test.ts`):
+
+- **Month ends clamp:** Jan 31 + 1 month is Feb 28 (Feb 29 in leap years); Feb 29 + 1 year is Feb 28.
+  Adding months one at a time can differ from adding them at once (Jan 31 → Feb 28 → Mar 28, but Jan 31 + 2 months → Mar 31).
+- **Fractional amounts:** calendar units (day, week, month, quarter, year) round half away from zero, so
+  `add(1.5, 'month')` is +2 and `subtract(1.5, 'month')` is −2. Hour, minute, second and millisecond amounts are exact.
+- **Setters roll over** like `Date` (`month(13)` is February next year), but **parsing never does**:
+  `'2026-02-30'`, `{ year: 2026, month: 12 }` and `[2026, 1, 31]` are invalid.
+- **Invalid values:** math stays invalid, `format()` gives `'Invalid Date'`, `toJSON()` gives `null`,
+  `diff()` gives `NaN`, and `toISOString()` throws `RangeError` (like `Date`), so an invalid date is never stored as text.
+  Durations work the same way: `naal.duration(NaN).isValid()` is `false`.
+- **Validated settings** throw `RangeError`: unknown zones or units, offsets beyond ±23:59, `range()` steps that are
+  zero, negative, not a number or fractional for calendar units, business-day counts that are not whole numbers,
+  weekends outside 0–6, invalid holidays, misspelled rule options, `count` with `until`, and query counts or limits
+  that are not whole numbers.
+- `naal.range()` returns at most 100,000 dates; past that it throws instead of cutting the list short (raise it with `{ limit }`).
+
+**Limitations:**
+
+- Gregorian calendar only, millisecond precision (extra fractional digits are dropped), leap seconds read as :59.
+- Time-zone rules and localized wording come from the runtime's `Intl` (see [Backend and frontend](#backend-and-frontend)).
+- ESM only; CommonJS works through `require()` of ES modules (Node 20.19+).
+- `naaljs/min` and `naaljs/recur/min` are separate single-file builds that each contain their own copy of the core:
+  load one, not both. The normal imports share one copy.
+- One RRULE per rule (no EXRULE or RSCALE). Cron has no `@reboot`, year field or Jenkins `H`.
+
+---
+
+## Compared with other libraries
+
+Measured with esbuild (minified, gzipped) using Day.js 1.11, Luxon 3.7 and date-fns 4.4.
+
+| | naaljs | Day.js | Luxon | date-fns |
+|---|---|---|---|---|
+| Style | chainable, immutable | chainable, immutable | chainable, immutable | functions on `Date` |
+| Time zones | built in | utc + timezone plugins | built in | `@date-fns/tz` |
+| Languages | any `Intl` locale | import locale files | any `Intl` locale | import locale objects |
+| `'2026-02-30'` | invalid | rolls over to Mar 2 | invalid | invalid (`parseISO`) |
+| Recurring events and cron | built in (`naaljs/recur`) | – | – | – |
+| Business days | built in, locale weekends | – | – | Sat–Sun only |
+| Size | 13.5 KB; 20.9 KB with recur | 3.3 KB core; 8.8 KB with 7 common plugins | 21.5 KB | 11.6 KB for 5 functions + tz; grows with use |
+
+Day.js has the smallest core and the largest plugin ecosystem; date-fns tree-shakes per function; Luxon is a
+mature time-zone-first library. naaljs is new (0.x), while those three have years of production use.
+
+---
+
 ## Performance
 
 Operations per second, measured with `npm run bench` on an Apple M4 with Node 24 (Day.js 1.11 with its
@@ -666,7 +716,7 @@ uses integer formulas instead of creating `Date` objects.
 
 ## Compatibility
 
-- **Node** 20.19 or newer. **Browsers:** current Chrome, Edge, Firefox and Safari.
+- **Node** 20.19 or newer (CI tests 20.19, 22 and 24 on Linux, macOS and Windows). **Browsers:** current Chrome, Edge, Firefox and Safari.
 - ESM package with TypeScript types. Imports: `naaljs`, `naaljs/recur`, and single-file builds for CDNs at
   `naaljs/min` and `naaljs/recur/min`.
 - Zero dependencies. Names and localized formats come from the runtime's `Intl`.
@@ -679,6 +729,8 @@ npm test          # runs the TypeScript sources directly, including every README
 npm run build     # dist/ with .js, .d.ts and minified builds
 npm run test:dist # build, then run the tests against dist/
 npm run bench     # speed benchmarks, with Day.js for comparison
+npm run test:package  # pack, install in an empty project, check ESM, CommonJS, TypeScript and a bundler
+npm run test:coverage # coverage report in coverage/lcov.info
 ```
 
 MIT licensed.

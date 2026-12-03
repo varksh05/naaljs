@@ -87,6 +87,7 @@ export abstract class Schedule {
    *   rule.all({ limit: 10, as: 'iso' })
    */
   all<A extends As = 'naal'>(opts: OutputOptions<A> & { limit?: number } = {}): Out<A>[] {
+    checkCount('limit', opts.limit)
     if (opts.limit === undefined && this.isInfinite()) {
       throw new RangeError('naal: this schedule never ends; pass { limit } or use between()')
     }
@@ -104,6 +105,7 @@ export abstract class Schedule {
     to: NaalInput,
     opts: OutputOptions<A> & { inclusive?: boolean; limit?: number } = {},
   ): Out<A>[] {
+    checkCount('limit', opts.limit)
     const inc = opts.inclusive ?? true
     const f = this.coerce(from)
     const t = this.coerce(to)
@@ -147,9 +149,10 @@ export abstract class Schedule {
 
   /** The next `n` occurrences strictly after `from` (default: now). */
   take<A extends As = 'naal'>(n: number, opts: OutputOptions<A> & { from?: NaalInput } = {}): Out<A>[] {
+    checkCount('take(n)', n)
     const f = opts.from === undefined ? Date.now() : this.coerce(opts.from)
     const res: Out<A>[] = []
-    if (n <= 0) return res
+    if (n === 0) return res
     for (const ms of this.iterate(f)) {
       if (ms === f) continue
       res.push(this.out(ms, opts.as))
@@ -176,6 +179,7 @@ export abstract class Schedule {
     opts: OutputOptions<A> & { duration: DurationInput },
   ): Instance<Out<A>>[] {
     const dur = duration(opts.duration)
+    if (!dur.isValid() || dur.valueOf() < 0) throw new RangeError('naal: instances() needs a duration of zero or more')
     const f = this.coerce(from)
     const t = this.coerce(to)
     const slack = Math.abs(dur.asMilliseconds()) + 2 * 86400000
@@ -192,5 +196,12 @@ export abstract class Schedule {
 
   *[Symbol.iterator](): Generator<Naal> {
     for (const ms of this.iterate(this.startMs())) yield naal(ms, { zone: this.tz })
+  }
+}
+
+/** Counts and limits must be whole numbers of zero or more; NaN or 1.5 would silently return the wrong amount. */
+function checkCount(name: string, n: number | undefined): void {
+  if (n !== undefined && (!Number.isInteger(n) || n < 0)) {
+    throw new RangeError(`naal: ${name} must be a whole number of zero or more, got ${String(n)}`)
   }
 }

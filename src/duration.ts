@@ -10,6 +10,8 @@ export type DurationUnit = (typeof DURATION_UNITS)[number]
 export type DurationObject = Partial<Record<DurationUnit, number>>
 export type DurationInput = Duration | DurationObject | string | number
 
+const INVALID = 'Invalid Duration'
+
 const UNIT_MS: Record<DurationUnit, number> = {
   years: MS_YEAR,
   months: MS_MONTH,
@@ -81,6 +83,11 @@ export class Duration {
     this.#v = v
   }
 
+  /** False when any part is NaN or infinite, e.g. naal.duration(NaN) or the durationTo() of an invalid date. */
+  isValid(): boolean {
+    return DURATION_UNITS.every((u) => Number.isFinite(this.#v[u]))
+  }
+
   get years() { return this.#v.years }
   get months() { return this.#v.months }
   get weeks() { return this.#v.weeks }
@@ -110,6 +117,7 @@ export class Duration {
 
   /** Approximate total in milliseconds. */
   valueOf(): number {
+    if (!this.isValid()) return NaN
     let total = 0
     for (const u of DURATION_UNITS) total += this.#v[u] * UNIT_MS[u]
     return total
@@ -151,6 +159,7 @@ export class Duration {
    * Exact units roll up to days; months roll up to years. Weeks fold into days.
    */
   normalize(): Duration {
+    if (!this.isValid()) return this
     const v = this.#v
     const exact =
       v.weeks * MS_WEEK + v.days * MS_DAY + v.hours * MS_HOUR + v.minutes * MS_MINUTE + v.seconds * MS_SECOND + v.milliseconds
@@ -176,6 +185,7 @@ export class Duration {
 
   /** "2 hours", or with suffix "in 2 hours" / "2 hours ago". Locale-aware via Intl. */
   humanize(withSuffix: boolean | RelativeTimeOptions = false, locale = 'en'): string {
+    if (!this.isValid()) return INVALID
     const opts: RelativeTimeOptions = typeof withSuffix === 'object' ? withSuffix : { withoutSuffix: !withSuffix }
     const months = this.#v.years * 12 + this.#v.months
     const exact = this.valueOf() - months * MS_MONTH
@@ -188,6 +198,7 @@ export class Duration {
    * "1 hour, 30 minutes" / "1 Stunde und 30 Minuten". Uses Intl.DurationFormat when present.
    */
   toLocaleString(locale = 'en', style: 'long' | 'short' | 'narrow' | 'digital' = 'long'): string {
+    if (!this.isValid()) return INVALID
     const DF = (Intl as unknown as { DurationFormat?: new (l: string, o: object) => { format(d: object): string } }).DurationFormat
     if (DF) return clean(new DF(locale, { style }).format(this.toObject()))
     const display = style === 'digital' ? 'narrow' : style
@@ -201,6 +212,7 @@ export class Duration {
    * `[text]` is literal. Example: naal.duration(5025000).format('H[h] mm[m]') → "1h 23m".
    */
   format(fmt = 'HH:mm:ss'): string {
+    if (!this.isValid()) return INVALID
     const n = this.abs().normalize()
     const pad = (x: number, l = 2) => String(x).padStart(l, '0')
     const out = fmt.replace(/\[([^\]]*)\]|YYYY|Y|MM|M|DD|D|HH|H|mm|m|ss|s|SSS/g, (tok, lit) => {
@@ -226,6 +238,7 @@ export class Duration {
 
   /** ISO 8601, e.g. "P1Y2M3DT4H5M6.5S". Weeks are folded into days. */
   toISOString(): string {
+    if (!this.isValid()) throw new RangeError('naal: invalid duration')
     const v = { ...this.#v }
     v.days += v.weeks * 7
     const values = [v.years, v.months, v.days, v.hours, v.minutes, v.seconds + v.milliseconds / 1000]
@@ -244,12 +257,13 @@ export class Duration {
     return `${allNeg ? '-' : ''}P${date}${time ? `T${time}` : ''}`
   }
 
-  toJSON(): string {
-    return this.toISOString()
+  /** ISO string, or null when invalid (like an invalid date). */
+  toJSON(): string | null {
+    return this.isValid() ? this.toISOString() : null
   }
 
   toString(): string {
-    return this.toISOString()
+    return this.isValid() ? this.toISOString() : INVALID
   }
 
   toObject(): Record<DurationUnit, number> {

@@ -60,13 +60,15 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "clean": "rm -rf dist",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "build": "npm run clean && tsc -p tsconfig.json && esbuild src/index.ts --bundle --minify --format=esm --outfile=dist/naal.min.js && esbuild src/recur/index.ts --bundle --minify --format=esm --outfile=dist/recur.min.js",
-    "test": "TZ=UTC node --test test/*.test.ts",
-    "test:dist": "npm run build && TZ=UTC NAAL_DIST=1 node --test test/*.test.ts",
+    "test": "node scripts/run-tests.mjs",
+    "test:dist": "npm run build && node scripts/run-tests.mjs --dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prepublishOnly": "npm run typecheck && npm run test:dist",
-    "bench": "node bench/bench.ts"
+    "bench": "node bench/bench.ts",
+    "test:coverage": "node scripts/run-tests.mjs --coverage",
+    "test:package": "npm run build && node scripts/check-package.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

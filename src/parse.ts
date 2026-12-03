@@ -82,6 +82,7 @@ function fastISO(s: string): Parsed | undefined {
         const oh = d2(s, i + 1)
         const om = d2(s, i + 4)
         if (oh < 0 || om < 0) return undefined
+        if (oh > 23 || om > 59) return INVALID
         offset = (c === 45 ? -1 : 1) * (oh * 60 + om)
         i = len
       } else {
@@ -112,6 +113,7 @@ export function parseISO(str: string): Parsed | undefined {
   if (!validWall(wall)) return INVALID
   if (wall.s === 60) wall.s = 59 // leap second: clamp
   const offset = m[8] ? parseOffset(m[8].replace(/^([+-]\d{2})$/, '$1:00')) : undefined
+  if (m[8] && offset === undefined) return INVALID
   return { kind: 'wall', wall, offset, zone: m[9] }
 }
 
@@ -243,7 +245,7 @@ export function parseFormat(input: string, format: string, locale: string): Pars
       case 'ZZ':
       case 'Z':
         pattern += '(Z|[+-]\\d{2}:?\\d{2})'
-        setters.push((v, a) => { a.offset = parseOffset(v) })
+        setters.push((v, a) => { a.offset = parseOffset(v) ?? NaN })
         break
       case 'X':
         pattern += '(-?\\d+(?:\\.\\d+)?)'

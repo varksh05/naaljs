@@ -77,6 +77,11 @@ export interface RRuleJSON {
 // ---------------------------------------------------------------------------
 
 const FREQS: Frequency[] = ['yearly', 'monthly', 'weekly', 'daily', 'hourly', 'minutely', 'secondly']
+
+const OPTION_KEYS = new Set([
+  'freq', 'dtstart', 'tz', 'allDay', 'interval', 'count', 'until', 'wkst', 'byMonth', 'byWeekNo', 'byYearDay',
+  'byMonthDay', 'byDay', 'byHour', 'byMinute', 'bySecond', 'bySetPos', 'rdate', 'exdate',
+])
 const YEARLY = 0, MONTHLY = 1, WEEKLY = 2, DAILY = 3, HOURLY = 4, MINUTELY = 5, SECONDLY = 6
 const WEEKDAYS: Weekday[] = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 const DAY = 86400000
@@ -154,6 +159,12 @@ export class RRule extends Schedule {
 
   constructor(opts: RRuleOptions) {
     super()
+    for (const key of Object.keys(opts)) {
+      if (!OPTION_KEYS.has(key)) {
+        const hint = [...OPTION_KEYS].find((k) => k.toLowerCase() === key.toLowerCase())
+        throw new RangeError(`naal: unknown rrule option "${key}"${hint ? `; did you mean "${hint}"?` : ''}`)
+      }
+    }
     const freq = FREQS.indexOf(String(opts.freq).toLowerCase() as Frequency)
     if (freq < 0) throw new RangeError(`naal: invalid freq "${opts.freq}"`)
     if (opts.dtstart === undefined || opts.dtstart === null) throw new RangeError('naal: dtstart is required')
@@ -175,6 +186,9 @@ export class RRule extends Schedule {
     if (opts.count !== undefined && (!Number.isInteger(opts.count) || opts.count < 1)) {
       throw new RangeError('naal: count must be a positive integer')
     }
+    if (opts.count !== undefined && opts.until !== undefined && opts.until !== null) {
+      throw new RangeError('naal: use count or until, not both (RFC 5545)')
+    }
     let wkst = 1
     if (opts.wkst) {
       wkst = WEEKDAYS.indexOf(opts.wkst.toUpperCase() as Weekday)
@@ -189,6 +203,15 @@ export class RRule extends Schedule {
     }
 
     const byDay = opts.byDay === undefined ? undefined : (Array.isArray(opts.byDay) ? opts.byDay : [opts.byDay]).map(parseByDay)
+    if (byDay?.some((r) => r.n !== 0)) {
+      // RFC 5545: "1MO" (first Monday) only means something within a month or a year.
+      if (freq !== MONTHLY && freq !== YEARLY) {
+        throw new RangeError(`naal: byDay with a number ("1MO", "-1FR") needs freq 'monthly' or 'yearly'`)
+      }
+      if (freq === YEARLY && opts.byWeekNo !== undefined) {
+        throw new RangeError('naal: byDay with a number cannot be combined with byWeekNo (RFC 5545)')
+      }
+    }
 
     this.#o = {
       freq,
@@ -532,7 +555,11 @@ export class RRule extends Schedule {
 
   /** A copy with some options changed: rule.with({ exdate: [...] }) */
   with(changes: Partial<RRuleOptions>): RRule {
-    return new RRule({ ...(this.toJSON() as RRuleOptions), ...changes })
+    const base = this.toJSON() as RRuleOptions
+    // A new ending replaces the old one: setting until drops count, and the other way round.
+    if ('until' in changes) delete base.count
+    if ('count' in changes) delete base.until
+    return new RRule({ ...base, ...changes })
   }
 
   /**
@@ -638,6 +665,7 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
       sawRule = true
       for (const part of value.split(';').filter(Boolean)) {
         const eq = part.indexOf('=')
+        if (eq < 1) throw new RangeError(`naal: invalid RRULE part "${part}"`)
         const k = part.slice(0, eq).toUpperCase()
         const v = part.slice(eq + 1)
         const nums = () => v.split(',').map(Number)
@@ -656,7 +684,9 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
           case 'BYMINUTE': opts.byMinute = nums(); break
           case 'BYSECOND': opts.bySecond = nums(); break
           case 'BYSETPOS': opts.bySetPos = nums(); break
-          default: break // ignore unknown / X- parts
+          default:
+            if (k.startsWith('X-')) break // extensions are allowed and ignored
+            throw new RangeError(`naal: unsupported RRULE part "${k}"`)
         }
       }
     } else if (N === 'DTSTART' || N === 'RDATE' || N === 'EXDATE') {
@@ -682,6 +712,7 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
     opts.until = parsed.dateOnly ? parsed.value.format('YYYY-MM-DD') : parsed.value
   }
   if (!sawRule && !defaults.freq) throw new RangeError('naal: no RRULE found')
+  if (sawRule && opts.freq === undefined && !defaults.freq) throw new RangeError('naal: RRULE has no FREQ')
 
   const merged = { ...opts, ...defaults } as RRuleOptions
   if (tz) merged.tz = tz

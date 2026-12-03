@@ -157,7 +157,7 @@ export class Naal {
 
   #addMonths(n: number): Naal {
     const w = this.#wall()
-    const total = w.y * 12 + w.M + Math.round(n)
+    const total = w.y * 12 + w.M + roundCalendar(n)
     const y = Math.floor(total / 12)
     const M = total - y * 12
     return this.#fromWall({ ...w, y, M, D: Math.min(w.D, daysInMonth(y, M)) })
@@ -165,7 +165,7 @@ export class Naal {
 
   #addDays(n: number): Naal {
     const w = this.#wall()
-    return this.#fromWall({ ...w, D: w.D + Math.round(n) })
+    return this.#fromWall({ ...w, D: w.D + roundCalendar(n) })
   }
 
   #intl(opts: Intl.DateTimeFormatOptions, locale = this.#locale): string {
@@ -361,7 +361,9 @@ export class Naal {
   add(amount: number | DurationInput, unit?: UnitInput): Naal {
     if (!this.isValid()) return this
     if (typeof amount !== 'number') {
-      const o = (isDuration(amount) ? amount : duration(amount as DurationInput)).toObject()
+      const dur = isDuration(amount) ? amount : duration(amount as DurationInput)
+      if (!dur.isValid()) return this.#make(NaN)
+      const o = dur.toObject()
       let r: Naal = this
       if (o.years || o.months) r = r.#addMonths(o.years * 12 + o.months)
       if (o.weeks || o.days) r = r.#addDays(o.weeks * 7 + o.days)
@@ -546,6 +548,7 @@ export class Naal {
   from(other: NaalInput, opts: RelativeTimeOptions = {}): string {
     if (!this.isValid()) return 'Invalid Date'
     const that = this.#coerce(other)
+    if (!that.isValid()) return 'Invalid Date'
     const ms = this.#ms - that.#ms
     const { value, unit } = pickUnit(ms, this.diff(that, 'month', true))
     return formatRelative(value, unit, opts.locale ?? this.#locale, opts)
@@ -556,6 +559,7 @@ export class Naal {
   }
 
   to(other: NaalInput, opts: RelativeTimeOptions = {}): string {
+    if (!this.isValid()) return 'Invalid Date'
     return this.#coerce(other).locale(this.#locale).from(this, opts)
   }
 
@@ -611,6 +615,7 @@ export class Naal {
   /** Whole Duration between two dates, calendar-correct: 1 year 2 months 3 days … */
   durationTo(other: NaalInput): Duration {
     const that = this.#coerce(other)
+    if (!this.isValid() || !that.isValid()) return duration(NaN)
     const sign = that.#ms < this.#ms ? -1 : 1
     let [a, b] = sign > 0 ? [this, that] : [that, this]
     const months = Math.trunc(monthDiff(b, a))
@@ -675,23 +680,24 @@ export class Naal {
   // -- business days ---------------------------------------------------------
 
   isWeekend(weekend?: number[]): boolean {
-    return (weekend ?? localeData(this.#locale).week.weekend).includes(this.day())
+    return (weekend === undefined ? localeData(this.#locale).week.weekend : checkWeekend(weekend)).includes(this.day())
   }
 
   isBusinessDay(opts: BusinessDayOptions = {}): boolean {
     if (this.isWeekend(opts.weekend)) return false
     if (!opts.holidays?.length) return true
-    const key = this.format('YYYY-MM-DD')
-    return !opts.holidays.some((h) => this.#coerce(h).tz(this.#zone).format('YYYY-MM-DD') === key)
+    return !this.#holidaySet(opts).has(this.format('YYYY-MM-DD'))
   }
 
   /** Step over weekends and holidays. Negative n goes backwards. */
   addBusinessDays(n: number, opts: BusinessDayOptions = {}): Naal {
+    if (!Number.isInteger(n)) throw new RangeError(`naal: business days must be a whole number, got ${n}`)
+    if (opts.weekend !== undefined) checkWeekend(opts.weekend)
+    const set = this.#holidaySet(opts)
     if (!this.isValid()) return this
     const step = n < 0 ? -1 : 1
-    let left = Math.abs(Math.trunc(n))
+    let left = Math.abs(n)
     let r: Naal = this
-    const set = this.#holidaySet(opts)
     while (left > 0) {
       r = r.#addDays(step)
       if (!r.isWeekend(opts.weekend) && !set.has(r.format('YYYY-MM-DD'))) left--
@@ -705,7 +711,10 @@ export class Naal {
 
   /** Business days from this date (exclusive) to `other` (inclusive); negative if earlier. */
   businessDaysUntil(other: NaalInput, opts: BusinessDayOptions = {}): number {
-    const that = this.#coerce(other).tz(this.#zone).startOf('day')
+    if (opts.weekend !== undefined) checkWeekend(opts.weekend)
+    const target = this.#coerce(other)
+    if (!this.isValid() || !target.isValid()) return NaN
+    const that = target.tz(this.#zone).startOf('day')
     let cur = this.startOf('day')
     const step = that.#ms < cur.#ms ? -1 : 1
     const set = this.#holidaySet(opts)
@@ -718,7 +727,13 @@ export class Naal {
   }
 
   #holidaySet(opts: BusinessDayOptions): Set<string> {
-    return new Set((opts.holidays ?? []).map((h) => this.#coerce(h).tz(this.#zone).format('YYYY-MM-DD')))
+    return new Set(
+      (opts.holidays ?? []).map((h) => {
+        const d = this.#coerce(h)
+        if (!d.isValid()) throw new RangeError(`naal: invalid holiday ${JSON.stringify(h)}`)
+        return d.tz(this.#zone).format('YYYY-MM-DD')
+      }),
+    )
   }
 
   // -- conversion ------------------------------------------------------------
@@ -868,28 +883,75 @@ function create(
     }
   } else if (Array.isArray(input)) {
     const [y = new Date().getFullYear(), M = 0, D = 1, h = 0, m = 0, s = 0, mss = 0] = input
-    ms = wallToEpoch({ y, M, D, h, m, s, ms: mss }, zone)
+    const w = { y, M, D, h, m, s, ms: mss }
+    ms = input.length >= 1 && input.length <= 7 && isValidWall(w) ? wallToEpoch(w, zone) : NaN
   } else if (isEpochLike(input)) {
     ms = input.epochMilliseconds
     if (input.timeZoneId && !zoneGiven) zone = normalizeZone(input.timeZoneId)
   } else if (typeof input === 'object') {
-    const o = input as DateObject
-    ms = wallToEpoch(
-      {
-        y: o.year ?? new Date().getFullYear(),
-        M: o.month ?? 0,
-        D: o.date ?? o.day ?? 1,
-        h: o.hour ?? 0,
-        m: o.minute ?? 0,
-        s: o.second ?? 0,
-        ms: o.millisecond ?? 0,
-      },
-      zone,
-    )
+    const o = objectFields(input as Record<string, unknown>)
+    const w = o && {
+      y: o.year ?? new Date().getFullYear(),
+      M: o.month ?? 0,
+      D: o.date ?? 1,
+      h: o.hour ?? 0,
+      m: o.minute ?? 0,
+      s: o.second ?? 0,
+      ms: o.millisecond ?? 0,
+    }
+    ms = w && isValidWall(w) ? wallToEpoch(w, zone) : NaN
   } else {
     ms = NaN
   }
   return new Naal(ms, zone, locale, ws)
+}
+
+
+/** Round half away from zero, so add(1.5, 'month') and subtract(1.5, 'month') mirror each other. */
+function roundCalendar(n: number): number {
+  return n < 0 ? -Math.round(-n) : Math.round(n)
+}
+
+function checkWeekend(weekend: number[]): number[] {
+  if (!Array.isArray(weekend) || weekend.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
+    throw new RangeError(`naal: weekend must list weekday numbers 0-6 (0 = Sunday), got ${JSON.stringify(weekend)}`)
+  }
+  if (new Set(weekend).size === 7) throw new RangeError('naal: weekend cannot include every day of the week')
+  return weekend
+}
+
+const OBJECT_KEYS: Record<string, keyof DateObject> = {
+  year: 'year', years: 'year', y: 'year',
+  month: 'month', months: 'month', M: 'month',
+  date: 'date', dates: 'date', D: 'date', d: 'date', day: 'date', days: 'date',
+  hour: 'hour', hours: 'hour', h: 'hour',
+  minute: 'minute', minutes: 'minute', m: 'minute',
+  second: 'second', seconds: 'second', s: 'second',
+  millisecond: 'millisecond', milliseconds: 'millisecond', ms: 'millisecond',
+}
+
+/** Fields of a date object, or undefined when it has no known field, an unknown field or a non-number. */
+function objectFields(input: Record<string, unknown>): DateObject | undefined {
+  const out: DateObject = {}
+  let any = false
+  for (const [k, v] of Object.entries(input)) {
+    if (v === undefined) continue
+    const key = OBJECT_KEYS[k]
+    if (!key || typeof v !== 'number' || out[key] !== undefined) return undefined
+    out[key] = v
+    any = true
+  }
+  return any ? out : undefined
+}
+
+/** True when every field is a whole number inside its range (no rolling Feb 30 into March). */
+function isValidWall(w: Wall): boolean {
+  const ints = [w.y, w.M, w.D, w.h, w.m, w.s, w.ms]
+  if (!ints.every(Number.isInteger)) return false
+  return (
+    w.M >= 0 && w.M <= 11 && w.D >= 1 && w.D <= daysInMonth(w.y, w.M) &&
+    w.h >= 0 && w.h <= 23 && w.m >= 0 && w.m <= 59 && w.s >= 0 && w.s <= 59 && w.ms >= 0 && w.ms <= 999
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -954,17 +1016,33 @@ export const naal = Object.assign(create, {
    * naal.range('2026-12-01', '2026-12-07')           — 7 days
    * naal.range(start, end, { unit: 'week', step: 2 })
    */
-  range(start: NaalInput, end: NaalInput, opts: { unit?: UnitInput; step?: number; exclusive?: boolean } = {}): Naal[] {
+  range(
+    start: NaalInput,
+    end: NaalInput,
+    opts: { unit?: UnitInput; step?: number; exclusive?: boolean; limit?: number } = {},
+  ): Naal[] {
+    const unit = normalizeUnit(opts.unit ?? 'day') as Unit
+    const size = opts.step ?? 1
+    if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
+      throw new RangeError(`naal: range step must be a positive number, got ${String(size)}`)
+    }
+    if (!(unit in FIXED_MS) && !Number.isInteger(size)) {
+      throw new RangeError(`naal: range step must be a whole number of ${unit}s, got ${size}`)
+    }
+    const limit = opts.limit ?? 100000
+    if (!Number.isInteger(limit) || limit < 0) throw new RangeError(`naal: range limit must be a whole number, got ${limit}`)
     const a = create(start)
     const b = create(end)
     if (!a.isValid() || !b.isValid()) return []
-    const step = Math.abs(opts.step ?? 1) * (b.valueOf() < a.valueOf() ? -1 : 1)
-    const unit = opts.unit ?? 'day'
+    const step = size * (b.valueOf() < a.valueOf() ? -1 : 1)
     const out: Naal[] = []
-    for (let i = 0; i < 100000; i++) {
+    for (let i = 0; ; i++) {
       const cur = a.add(step * i, unit)
       const past = step > 0 ? cur.valueOf() > b.valueOf() : cur.valueOf() < b.valueOf()
       if (past || (opts.exclusive && cur.valueOf() === b.valueOf())) break
+      if (out.length === limit) {
+        throw new RangeError(`naal: range has more than ${limit} dates; use a larger step or pass { limit }`)
+      }
       out.push(cur)
     }
     return out

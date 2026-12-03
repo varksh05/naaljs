@@ -26,5 +26,11 @@ First release.
   CLDR 48 table instead of `Intl.Locale#getWeekInfo`; Unicode spaces in localized output are normalized to
   plain spaces (`naal.config({ normalizeSpaces })`); relative time, lists and durations fall back to English
   where Intl lacks them; `naal.environment()` reports ICU/CLDR/tz versions and Intl features.
+- Strict validation: impossible dates in objects and arrays, offsets beyond ±23:59 and empty zone names are rejected;
+  `range()`, business days, durations, rule options and query limits reject values that cannot work instead of
+  silently returning wrong results. Invalid durations (`isValid()`), symmetric rounding of fractional calendar
+  amounts, and `with()` swapping `count` and `until`.
+- CI on Node 20.19, 22 and 24 (Linux, macOS, Windows), package checks against the packed tarball, coverage, and a
+  tag-driven release workflow publishing to npm with provenance.
 - Zone names are always current IANA names: `Asia/Calcutta` (reported by V8 and ICU) becomes `Asia/Kolkata`,
   `Europe/Kiev` becomes `Europe/Kyiv`, and so on, when the runtime knows the new name.
