@@ -50,6 +50,37 @@ export function isFixedZone(zone: string): boolean {
   return FIXED_RE.test(zone)
 }
 
+/**
+ * Old zone names some runtimes still report (V8 and ICU say "Asia/Calcutta", Firefox says "Asia/Kolkata").
+ * naal always uses the current IANA name, so a server and a browser store the same string.
+ */
+// prettier-ignore
+const MODERN: Record<string, string> = {
+  'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon', 'Europe/Kiev': 'Europe/Kyiv', 'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'America/Godthab': 'America/Nuuk', 'Pacific/Enderbury': 'Pacific/Kanton', 'Pacific/Truk': 'Pacific/Chuuk',
+  'Pacific/Ponape': 'Pacific/Pohnpei', 'Africa/Asmera': 'Africa/Asmara',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires', 'America/Catamarca': 'America/Argentina/Catamarca',
+  'America/Cordoba': 'America/Argentina/Cordoba', 'America/Jujuy': 'America/Argentina/Jujuy',
+  'America/Mendoza': 'America/Argentina/Mendoza', 'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'America/Louisville': 'America/Kentucky/Louisville',
+}
+
+function zoneExists(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** The current IANA name for a zone, if this runtime knows it (older runtimes may not know "Europe/Kyiv"). */
+export function modernZoneName(zone: string): string {
+  const m = MODERN[zone]
+  return m && zoneExists(m) ? m : zone
+}
+
 const validZones = new Map<string, string>()
 
 /** Canonicalise a zone id, throwing RangeError for unknown zones. */
@@ -70,7 +101,7 @@ export function normalizeZone(zone: string | undefined | null): string {
         // Validate, but keep the caller's spelling: V8 resolves "Asia/Kolkata" to the
         // legacy "Asia/Calcutta". Only fix casing ("asia/tokyo" → "Asia/Tokyo").
         const resolved = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
-        out = resolved.toLowerCase() === zone.toLowerCase() ? resolved : zone
+        out = modernZoneName(resolved.toLowerCase() === zone.toLowerCase() ? resolved : zone)
       } catch {
         throw new RangeError(`naal: unknown time zone "${zone}"`)
       }
@@ -168,5 +199,5 @@ export function wallFromEpoch(ms: number, offset: number): Wall & { dow: number 
 
 /** The runtime's IANA zone, e.g. "Asia/Kolkata". */
 export function guessZone(): string {
-  return new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  return modernZoneName(new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
 }

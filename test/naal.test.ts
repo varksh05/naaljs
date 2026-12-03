@@ -148,6 +148,13 @@ describe('time zones', () => {
     assert.equal(naal('2026-12-01T12:00Z').tz(NY).isDST(), false)
   })
 
+  test('old zone names become current IANA names, so server and browser agree', () => {
+    assert.equal(naal().tz('Asia/Calcutta').timezone(), 'Asia/Kolkata')
+    assert.equal(naal().tz('Asia/Saigon').timezone(), 'Asia/Ho_Chi_Minh')
+    assert.equal(naal('2026-12-04T10:00[Asia/Calcutta]').toZonedISOString(), '2026-12-04T10:00:00+05:30[Asia/Kolkata]')
+    assert.doesNotMatch(naal.guess(), /^Asia\/Calcutta$/)
+  })
+
   test('unknown zones throw', () => {
     assert.throws(() => naal().tz('Mars/Olympus'), RangeError)
   })

@@ -77,6 +77,43 @@ All Day.js tokens, plus `W WW` (ISO week), `GGGG` (ISO week-year), `E` (ISO week
 `DDD DDDD` (day of year), `z zzz` (zone name), `S…SSSSSSSSS`, and the localized `L LL LLL LLLL LT LTS l ll lll llll`.
 Wrap literal text in `[brackets]`.
 
+## Using naaljs on the backend and the frontend
+
+The same code runs on Node and in the browser. Dates, arithmetic, time-zone conversion, recurrence and
+numeric formats like `YYYY-MM-DD HH:mm` come out identical on both, because naaljs computes them itself.
+So do week rules (first day of the week, weekend, week numbers), which come from a built-in CLDR 48 table
+rather than the runtime, and zone names: old names some runtimes report, like `Asia/Calcutta`, become the
+current IANA name (`Asia/Kolkata`) everywhere.
+
+Two things come from the runtime and can differ between a server and a browser:
+
+- **Localized wording**: month names in other languages, `LL`/`LLLL`, `fromNow()`, `calendar()`. These come
+  from the runtime's Unicode data (ICU/CLDR), which changes between browser and Node versions. naaljs swaps
+  the special Unicode spaces Intl inserts (as in `2:30 PM`) for normal spaces, so strings compare equal;
+  turn that off with `naal.config({ normalizeSpaces: false })`.
+- **Time-zone rules**: when a country changes its DST rules, an outdated runtime gets future local times wrong.
+  Every library that uses the runtime's zone data shares this, Day.js and Temporal included.
+
+### Rules that keep both sides in agreement
+
+1. **Store and send machine formats only:** `toISOString()`, epoch ms, `toZonedISOString()` (keeps the zone),
+   or `as: 'record'` from recurrence queries. Never store a localized string.
+2. **Always name the time zone.** A server's "local" zone is usually UTC, a browser's is the user's.
+   Save each user's zone (`naal.guess()` in the browser), then pass it explicitly:
+   `naal(x).tz(user.tz)`, `rrule({ …, tz: event.tz })`, `cron(expr, { tz })`.
+   On the server, `naal.config({ zone: 'UTC' })` makes any place you forgot behave the same on every machine.
+3. **Expand recurrence on the server, display in the browser.** The occurrences are the same either way;
+   the server is where they go into the database.
+4. **Make localized text in the browser**, in the user's language. If you render on the server too, pass the
+   same `locale` and `tz` on both sides. If the text can still differ (relative times like "3 minutes ago" change
+   as time passes), render it only on the client.
+5. **Keep Node updated** to get current time-zone data. Browsers update their own.
+6. **Compare runtimes** when something looks off: `naal.environment()` reports the ICU, CLDR and
+   time-zone data versions (on Node), the zone and locale, and which Intl features are present. Log it on both sides.
+
+Runtimes missing newer Intl APIs (some React Native engines, slim ICU builds) still work: relative time,
+lists and durations fall back to English instead of throwing, and week rules are unaffected.
+
 ## Recurring events and cron: `naaljs/recur`
 
 Repeating calendar events (RFC 5545 RRULE, the format Google Calendar, Outlook and Apple Calendar use)

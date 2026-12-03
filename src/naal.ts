@@ -1,6 +1,7 @@
 import { daysInMonth, dayOfYear, isLeapYear, weekOfYear, weeksInYear } from './calendar.ts'
 import { Duration, type DurationInput, duration, isDuration } from './duration.ts'
 import { formatDate } from './format.ts'
+import { clean, intlSettings } from './intl.ts'
 import { canonicalLocale, localeData } from './locale.ts'
 import { parseFormat, parseString, type Parsed } from './parse.ts'
 import { formatRelative, pickUnit, type RelativeTimeOptions } from './relative.ts'
@@ -60,6 +61,35 @@ export interface NaalConfig {
   locale: string
   zone: string
   weekStart?: number
+  /**
+   * Replace the Unicode spaces Intl puts in localized text (U+202F before "PM", U+00A0) with
+   * plain spaces, so server and browser strings compare equal. Default true.
+   */
+  normalizeSpaces: boolean
+}
+
+/** What this runtime is using, for comparing a server with a browser. */
+export interface NaalEnvironment {
+  /** The runtime's own zone */
+  zone: string
+  /** naal's default zone (naal.config) */
+  defaultZone: string
+  /** naal's default locale */
+  locale: string
+  /** The runtime's default locale */
+  runtimeLocale: string
+  /** ICU / CLDR / tz database versions. Node exposes these; browsers do not (undefined). */
+  icu?: string
+  cldr?: string
+  tzdata?: string
+  /** Intl APIs naal uses where present, with fallbacks where not. */
+  features: {
+    relativeTimeFormat: boolean
+    listFormat: boolean
+    durationFormat: boolean
+    supportedValuesOf: boolean
+    unitFormat: boolean
+  }
 }
 
 export interface CalendarOptions {
@@ -76,7 +106,7 @@ export interface BusinessDayOptions {
 
 type Inclusivity = '()' | '[]' | '[)' | '(]'
 
-const config: NaalConfig = { locale: 'en', zone: 'local' }
+const config: NaalConfig = { locale: 'en', zone: 'local', normalizeSpaces: true }
 
 const intlCache = new Map<string, Intl.DateTimeFormat>()
 
@@ -148,7 +178,7 @@ export class Naal {
       f = new Intl.DateTimeFormat(locale, { ...opts, timeZone })
       intlCache.set(key, f)
     }
-    const out = f.format(fixed ? this.#ms + this.#offset() * 60000 : this.#ms)
+    const out = clean(f.format(fixed ? this.#ms + this.#offset() * 60000 : this.#ms))
     return fixed && opts.timeZoneName ? out.replace(/UTC|GMT/, `GMT${formatOffset(this.#offset())}`) : out
   }
 
@@ -946,6 +976,37 @@ export const naal = Object.assign(create, {
     return localeData(locale ? canonicalLocale(locale) : config.locale)
   },
 
+  /**
+   * Versions and features of this runtime's date data. Log it on the server and in the browser:
+   * if icu/cldr/tzdata or the zone differ, localized text or future DST changes may differ too.
+   */
+  environment(): NaalEnvironment {
+    const v = (globalThis as { process?: { versions?: Record<string, string> } }).process?.versions ?? {}
+    const I = Intl as unknown as Record<string, unknown>
+    let unitFormat = true
+    try {
+      new Intl.NumberFormat('en', { style: 'unit', unit: 'hour' })
+    } catch {
+      unitFormat = false
+    }
+    return {
+      zone: guessZone(),
+      defaultZone: config.zone === 'local' ? guessZone() : config.zone,
+      locale: config.locale,
+      runtimeLocale: new Intl.DateTimeFormat().resolvedOptions().locale,
+      icu: v.icu,
+      cldr: v.cldr,
+      tzdata: v.tz,
+      features: {
+        relativeTimeFormat: typeof I.RelativeTimeFormat === 'function',
+        listFormat: typeof I.ListFormat === 'function',
+        durationFormat: typeof I.DurationFormat === 'function',
+        supportedValuesOf: typeof I.supportedValuesOf === 'function',
+        unitFormat,
+      },
+    }
+  },
+
   /** The runtime's IANA time zone. */
   guess(): string {
     return guessZone()
@@ -962,6 +1023,7 @@ export const naal = Object.assign(create, {
     if (next.locale !== undefined) config.locale = canonicalLocale(next.locale)
     if (next.zone !== undefined) config.zone = normalizeZone(next.zone)
     if ('weekStart' in next) config.weekStart = next.weekStart
+    if (next.normalizeSpaces !== undefined) intlSettings.normalizeSpaces = config.normalizeSpaces = next.normalizeSpaces
     return { ...config }
   },
 

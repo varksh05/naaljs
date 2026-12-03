@@ -1,4 +1,5 @@
 import { dayOfYear, daysInMonth, daysInYear, weekOfYear, weeksInYear } from '../calendar.ts'
+import { formatList } from '../intl.ts'
 import { localeData, ordinal } from '../locale.ts'
 import { Naal, naal, type NaalInput } from '../naal.ts'
 import { normalizeZone, utcFromParts, wallToEpoch, type Wall } from '../zone.ts'
@@ -547,7 +548,7 @@ export class RRule extends Schedule {
   toText(locale = 'en'): string {
     const o = this.#o
     const ld = localeData(locale)
-    const listFmt = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
+    const listFmt = (xs: string[]) => formatList(xs, 'en')
     const unit = ['year', 'month', 'week', 'day', 'hour', 'minute', 'second'][o.freq]
     const ORD: Record<number, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', [-1]: 'last', [-2]: 'second-to-last' }
 
@@ -573,7 +574,7 @@ export class RRule extends Schedule {
     const isWorkweek = plainDays && o.byDay!.map((r) => r.w).sort().join() === '1,2,3,4,5'
     if (o.bySetPos && plainDays && !o.byMonthDay) {
       // "the last weekday of the month", "the first Saturday or Sunday"
-      const what = isWorkweek ? 'weekday' : new Intl.ListFormat('en', { type: 'disjunction' }).format(o.byDay!.map((r) => ld.weekdays[r.w]))
+      const what = isWorkweek ? 'weekday' : formatList(o.byDay!.map((r) => ld.weekdays[r.w]), 'en', 'disjunction')
       text += ` on the ${listFmt(o.bySetPos.map((n) => ORD[n] ?? ordinal(n, 'en')))} ${what}`
     } else {
       if (o.byDay && text !== 'every weekday') {

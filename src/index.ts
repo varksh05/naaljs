@@ -5,6 +5,7 @@ export type {
   DateObject,
   EpochLike,
   NaalConfig,
+  NaalEnvironment,
   NaalInput,
   ParseOptions,
   Plugin,

@@ -1,3 +1,4 @@
+import { formatRelativeTime, formatUnit } from './intl.ts'
 import { MS_DAY, MS_HOUR, MS_MINUTE, MS_MONTH, MS_SECOND } from './units.ts'
 
 export interface RelativeTimeOptions {
@@ -27,9 +28,6 @@ export function pickUnit(ms: number, months?: number): { value: number; unit: Re
   return { value: r(Math.max(1, m / 12)), unit: 'year' }
 }
 
-const rtfCache = new Map<string, Intl.RelativeTimeFormat>()
-const nfCache = new Map<string, Intl.NumberFormat>()
-
 export function formatRelative(
   value: number,
   unit: RelUnit,
@@ -37,21 +35,6 @@ export function formatRelative(
   opts: RelativeTimeOptions = {},
 ): string {
   const style = opts.style ?? 'long'
-  if (opts.withoutSuffix) {
-    const key = `${locale}|${unit}|${style}`
-    let nf = nfCache.get(key)
-    if (!nf) {
-      nf = new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: style })
-      nfCache.set(key, nf)
-    }
-    return nf.format(Math.abs(value))
-  }
-  const numeric = opts.numeric ?? 'auto'
-  const key = `${locale}|${style}|${numeric}`
-  let rtf = rtfCache.get(key)
-  if (!rtf) {
-    rtf = new Intl.RelativeTimeFormat(locale, { style, numeric })
-    rtfCache.set(key, rtf)
-  }
-  return rtf.format(value, unit)
+  if (opts.withoutSuffix) return formatUnit(Math.abs(value), unit, locale, style)
+  return formatRelativeTime(value, unit, locale, style, opts.numeric ?? 'auto')
 }

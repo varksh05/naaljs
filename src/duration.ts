@@ -1,3 +1,4 @@
+import { clean, formatList, formatUnit } from './intl.ts'
 import { formatRelative, pickUnit, type RelativeTimeOptions } from './relative.ts'
 import { MS_DAY, MS_HOUR, MS_MINUTE, MS_MONTH, MS_SECOND, MS_WEEK, MS_YEAR, normalizeUnit, type UnitInput } from './units.ts'
 
@@ -188,16 +189,11 @@ export class Duration {
    */
   toLocaleString(locale = 'en', style: 'long' | 'short' | 'narrow' | 'digital' = 'long'): string {
     const DF = (Intl as unknown as { DurationFormat?: new (l: string, o: object) => { format(d: object): string } }).DurationFormat
-    if (DF) return new DF(locale, { style }).format(this.toObject())
-    const parts = DURATION_UNITS.filter((u) => this.#v[u] !== 0).map((u) =>
-      new Intl.NumberFormat(locale, {
-        style: 'unit',
-        unit: u.slice(0, -1),
-        unitDisplay: style === 'digital' ? 'narrow' : style,
-      }).format(this.#v[u]),
-    )
-    if (!parts.length) return new Intl.NumberFormat(locale, { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(0)
-    return new Intl.ListFormat(locale, { type: 'unit', style: style === 'digital' ? 'narrow' : style }).format(parts)
+    if (DF) return clean(new DF(locale, { style }).format(this.toObject()))
+    const display = style === 'digital' ? 'narrow' : style
+    const parts = DURATION_UNITS.filter((u) => this.#v[u] !== 0).map((u) => formatUnit(this.#v[u], u.slice(0, -1), locale, display))
+    if (!parts.length) return formatUnit(0, 'second', locale, display)
+    return formatList(parts, locale, 'unit', display)
   }
 
   /**

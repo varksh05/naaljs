@@ -1,4 +1,9 @@
-/** Locale data comes from Intl, so every BCP 47 locale works without shipping locale files. */
+/**
+ * Names come from Intl, so every BCP 47 locale works without shipping locale files.
+ * Week rules come from a small built-in CLDR table (see weekdata.ts) so they never vary by runtime.
+ */
+import { clean } from './intl.ts'
+import { weekRules } from './weekdata.ts'
 
 export interface WeekInfo {
   /** 0 = Sunday … 6 = Saturday */
@@ -29,34 +34,22 @@ export function canonicalLocale(locale: string): string {
 }
 
 function weekInfo(locale: string): WeekInfo {
-  try {
-    const l = new Intl.Locale(locale) as Intl.Locale & {
-      getWeekInfo?: () => { firstDay: number; minimalDays: number; weekend: number[] }
-      weekInfo?: { firstDay: number; minimalDays: number; weekend: number[] }
-    }
-    const wi = l.getWeekInfo?.() ?? l.weekInfo
-    if (wi) {
-      const firstDay = wi.firstDay % 7
-      return {
-        firstDay,
-        // Recent engines dropped minimalDays from the proposal. CLDR uses 4 (ISO-style) for
-        // almost every Monday-start region and 1 elsewhere.
-        minimalDays: wi.minimalDays ?? (firstDay === 1 ? 4 : 1),
-        weekend: wi.weekend.map((d) => d % 7),
-      }
-    }
-  } catch {
-    /* fall through */
-  }
-  return { firstDay: 0, minimalDays: 1, weekend: [0, 6] }
+  // Shipped CLDR data, not Intl.Locale#getWeekInfo, so every runtime agrees.
+  return weekRules(locale)
 }
 
 export function localeData(locale: string): LocaleData {
   let data = cache.get(locale)
   if (data) return data
 
-  const fmt = (opts: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' })
+  const base = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...opts, timeZone: 'UTC' })
+  const fmt = (opts: Intl.DateTimeFormatOptions) => {
+    const f = base(opts)
+    return {
+      format: (t: number) => clean(f.format(t)),
+      formatToParts: (t: number) => f.formatToParts(t).map((p) => ({ ...p, value: clean(p.value) })),
+    }
+  }
 
   const mLong = fmt({ month: 'long' })
   const mShort = fmt({ month: 'short' })

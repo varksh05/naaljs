@@ -19,3 +19,9 @@ First release.
   `between`, `after`, `before`, `take`, `instances` (start/end for calendar views), and choose the output
   format: ISO, zoned ISO, local, epoch, Date, Naal or a database-ready record. Rules serialise to RFC 5545
   text or JSON and load back unchanged.
+- Same results on server and browser: week rules (first day, weekend, week numbers) come from a built-in
+  CLDR 48 table instead of `Intl.Locale#getWeekInfo`; Unicode spaces in localized output are normalized to
+  plain spaces (`naal.config({ normalizeSpaces })`); relative time, lists and durations fall back to English
+  where Intl lacks them; `naal.environment()` reports ICU/CLDR/tz versions and Intl features.
+- Zone names are always current IANA names: `Asia/Calcutta` (reported by V8 and ICU) becomes `Asia/Kolkata`,
+  `Europe/Kiev` becomes `Europe/Kyiv`, and so on, when the runtime knows the new name.
