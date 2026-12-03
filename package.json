@@ -65,10 +65,12 @@
     "test": "TZ=UTC node --test test/*.test.ts",
     "test:dist": "npm run build && TZ=UTC NAAL_DIST=1 node --test test/*.test.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "prepublishOnly": "npm run typecheck && npm run test:dist"
+    "prepublishOnly": "npm run typecheck && npm run test:dist",
+    "bench": "node bench/bench.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "dayjs": "^1.11.23",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }

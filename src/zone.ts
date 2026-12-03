@@ -1,3 +1,4 @@
+import { civilFromDays } from './calendar.ts'
 /**
  * Time-zone math. Every zone is handled the same way: find the UTC offset in force at an
  * instant, then read wall-clock fields from (instant + offset) with UTC getters.
@@ -20,6 +21,8 @@ export interface Wall {
 
 /** Epoch ms for a proleptic-Gregorian wall time read as UTC. Handles years 0-99 and overflow. */
 export function utcFromParts(y: number, M: number, D: number, h = 0, m = 0, s = 0, ms = 0): number {
+  // Fast path: Date.UTC normalises overflow itself; it only misreads years 0-99 as 1900-1999.
+  if (y >= 100) return Date.UTC(y, M, D, h, m, s, ms)
   const d = new Date(0)
   d.setUTCFullYear(y, M, D)
   d.setUTCHours(h, m, s, ms)
@@ -151,13 +154,51 @@ function ianaOffset(ms: number, zone: string): number {
   return Math.round((utcFromParts(y, M, D, h, m, s) - floored) / 60000)
 }
 
+const DAY_MS = 86400000
+const MAX_BUCKETS = 50000
+const TRANSITION = -1e9 // marker: the offset changes during this UTC day
+const offsetCache = new Map<string, Map<number, number>>()
+
+/**
+ * IANA offsets, cached per UTC day. Intl lookups cost microseconds and one zoned operation needs several,
+ * so this is the library's hottest path. A day whose offset is the same at its first and last second
+ * holds no transition (zones never change offset and change back within a day), so the whole day is
+ * cached; days that contain a transition are always computed exactly.
+ */
+function ianaOffsetCached(ms: number, zone: string): number {
+  let zc = offsetCache.get(zone)
+  if (!zc) {
+    zc = new Map()
+    offsetCache.set(zone, zc)
+  }
+  const bucket = Math.floor(ms / DAY_MS)
+  const hit = zc.get(bucket)
+  if (hit !== undefined) return hit === TRANSITION ? ianaOffset(ms, zone) : hit
+  const start = ianaOffset(bucket * DAY_MS, zone)
+  const end = ianaOffset(bucket * DAY_MS + DAY_MS - 1000, zone)
+  if (zc.size >= MAX_BUCKETS) zc.clear()
+  zc.set(bucket, start === end ? start : TRANSITION)
+  return start === end ? start : ianaOffset(ms, zone)
+}
+
+/** @internal For tests: the offset straight from Intl, bypassing the cache. */
+export function offsetAtUncached(ms: number, zone: string): number {
+  return ianaOffset(ms, zone)
+}
+
+const fixedOffsets = new Map<string, number | undefined>()
+
 /** UTC offset in minutes in force in `zone` at instant `ms`. */
 export function offsetAt(ms: number, zone: string): number {
   if (zone === 'UTC') return 0
   if (zone === 'local') return -new Date(ms).getTimezoneOffset() || 0
-  const fixed = parseOffset(zone)
+  let fixed = fixedOffsets.get(zone)
+  if (fixed === undefined && !fixedOffsets.has(zone)) {
+    fixed = parseOffset(zone)
+    fixedOffsets.set(zone, fixed)
+  }
   if (fixed !== undefined) return fixed
-  return ianaOffset(ms, zone)
+  return ianaOffsetCached(ms, zone)
 }
 
 /**
@@ -167,6 +208,9 @@ export function offsetAt(ms: number, zone: string): number {
  *   - skipped hour (DST starts)  → shifted forward by the gap length
  */
 export function wallToEpoch(w: Wall, zone: string): number {
+  // The Date constructor resolves skipped and repeated local times the same way (ECMAScript spec);
+  // verified against the generic path below in zones with 30-minute and midnight DST changes.
+  if (zone === 'local' && w.y >= 100) return new Date(w.y, w.M, w.D, w.h, w.m, w.s, w.ms).getTime()
   const local = wallToUtcMs(w)
   if (zone === 'UTC') return local
   const fixed = parseOffset(zone)
@@ -183,18 +227,21 @@ export function wallToEpoch(w: Wall, zone: string): number {
   return local - before * 60000
 }
 
+/** Wall-clock fields of a UTC-ms value (instant + offset), without allocating a Date. */
+export function wallOfMs(t: number): Wall & { dow: number } {
+  const day = Math.floor(t / 86400000)
+  let rem = t - day * 86400000
+  const c = civilFromDays(day)
+  const h = Math.floor(rem / 3600000)
+  rem -= h * 3600000
+  const m = Math.floor(rem / 60000)
+  rem -= m * 60000
+  const s = Math.floor(rem / 1000)
+  return { y: c.y, M: c.M, D: c.D, h, m, s, ms: rem - s * 1000, dow: c.dow }
+}
+
 export function wallFromEpoch(ms: number, offset: number): Wall & { dow: number } {
-  const d = new Date(ms + offset * 60000)
-  return {
-    y: d.getUTCFullYear(),
-    M: d.getUTCMonth(),
-    D: d.getUTCDate(),
-    h: d.getUTCHours(),
-    m: d.getUTCMinutes(),
-    s: d.getUTCSeconds(),
-    ms: d.getUTCMilliseconds(),
-    dow: d.getUTCDay(),
-  }
+  return wallOfMs(ms + offset * 60000)
 }
 
 /** The runtime's IANA zone, e.g. "Asia/Kolkata". */

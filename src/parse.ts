@@ -24,7 +24,80 @@ function validWall(w: Wall): boolean {
   )
 }
 
+/** Two ASCII digits at i as a number, or -1. */
+function d2(s: string, i: number): number {
+  const a = s.charCodeAt(i) - 48
+  const b = s.charCodeAt(i + 1) - 48
+  return a >= 0 && a <= 9 && b >= 0 && b <= 9 ? a * 10 + b : -1
+}
+
+/**
+ * Hand-written parser for the shapes apps send most: 2026-12-04, 2026-12-04T09:00,
+ * 2026-12-04T09:00:00, with optional .fraction and Z or ±HH:mm. About 4x faster than the regex;
+ * anything else returns undefined and goes to the full parser.
+ */
+function fastISO(s: string): Parsed | undefined {
+  const len = s.length
+  if (len < 10 || s.charCodeAt(4) !== 45 || s.charCodeAt(7) !== 45) return undefined
+  const yHi = d2(s, 0)
+  const yLo = d2(s, 2)
+  const M = d2(s, 5)
+  const D = d2(s, 8)
+  if (yHi < 0 || yLo < 0 || M < 0 || D < 0) return undefined
+  let h = 0, m = 0, sec = 0, ms = 0
+  let offset: number | undefined
+  let i = 10
+  if (i < len) {
+    const t = s.charCodeAt(i)
+    if ((t !== 84 && t !== 116 && t !== 32) || len < 16 || s.charCodeAt(13) !== 58) return undefined // T t space, ':'
+    h = d2(s, 11)
+    m = d2(s, 14)
+    if (h < 0 || m < 0) return undefined
+    i = 16
+    if (s.charCodeAt(i) === 58) {
+      sec = d2(s, 17)
+      if (sec < 0) return undefined
+      i = 19
+      if (s.charCodeAt(i) === 46) { // '.'
+        let j = i + 1
+        let frac = 0
+        let digits = 0
+        for (; j < len; j++) {
+          const c = s.charCodeAt(j) - 48
+          if (c < 0 || c > 9) break
+          if (digits < 3) frac = frac * 10 + c
+          digits++
+        }
+        if (digits === 0 || digits > 9) return undefined
+        ms = digits === 1 ? frac * 100 : digits === 2 ? frac * 10 : frac
+        i = j
+      }
+    }
+    if (i < len) {
+      const c = s.charCodeAt(i)
+      if ((c === 90 || c === 122) && i === len - 1) { // Z z
+        offset = 0
+        i++
+      } else if ((c === 43 || c === 45) && len - i === 6 && s.charCodeAt(i + 3) === 58) { // +HH:mm / -HH:mm
+        const oh = d2(s, i + 1)
+        const om = d2(s, i + 4)
+        if (oh < 0 || om < 0) return undefined
+        offset = (c === 45 ? -1 : 1) * (oh * 60 + om)
+        i = len
+      } else {
+        return undefined
+      }
+    }
+  }
+  const wall: Wall = { y: yHi * 100 + yLo, M: M - 1, D, h, m, s: sec, ms }
+  if (!validWall(wall)) return INVALID
+  if (wall.s === 60) wall.s = 59
+  return { kind: 'wall', wall, offset }
+}
+
 export function parseISO(str: string): Parsed | undefined {
+  const fast = fastISO(str)
+  if (fast) return fast
   const m = ISO_RE.exec(str.trim())
   if (!m) return undefined
   const wall: Wall = {

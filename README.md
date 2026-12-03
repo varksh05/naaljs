@@ -18,12 +18,13 @@ naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A'
 - **Recurring events and cron:** `naaljs/recur` expands calendar repeat rules (RFC 5545, as used by Google
   Calendar and Outlook) and cron expressions in any time zone.
 - **Same answer on server and browser:** what you store and calculate never depends on the runtime.
-- **Size:** about 12 KB gzipped, or 19 KB with `naaljs/recur`. ESM with TypeScript types.
+- **Fast:** faster than Day.js on every common operation measured, and hundreds of times faster for time zones.
+- **Size:** about 13 KB gzipped, or 20 KB with `naaljs/recur`. ESM with TypeScript types.
 
 **Contents:** [Rules to know](#rules-to-know) · [Common tasks](#common-tasks) ·
 [Recurring events and cron](#recurring-events-and-cron) · [Backend and frontend](#backend-and-frontend) ·
 [API reference](#api-reference) · [Errors](#errors-and-invalid-input) · [Coming from Day.js](#coming-from-dayjs) ·
-[Compatibility](#compatibility)
+[Performance](#performance) · [Compatibility](#compatibility)
 
 ---
 
@@ -619,6 +620,32 @@ Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and rem
 
 ---
 
+## Performance
+
+Operations per second, measured with `npm run bench` on an Apple M4 with Node 24 (Day.js 1.11 with its
+utc and timezone plugins). Higher is better; your numbers will vary, but the ratios hold.
+
+| Operation | naaljs | Day.js | |
+|---|---|---|---|
+| parse an ISO string | 19.0M | 6.3M | 3× |
+| `format('YYYY-MM-DD HH:mm:ss')` | 4.3M | 0.9M | 4.5× |
+| `add(1, 'day')` | 16.3M | 2.2M | 7.5× |
+| `startOf('month')` | 9.5M | 5.9M | 1.6× |
+| `diff(x, 'day')` (including parsing `x`) | 3.1M | 2.8M | 1.1× |
+| convert to a time zone | 13.5M | 0.04M | 365× |
+| parse a wall time in a time zone | 4.6M | 0.14M | 33× |
+| in a time zone: `add(1, 'day')` and format | 2.1M | 0.6M | 3.4× |
+| in a time zone: `startOf('day')` | 4.4M | 0.03M | 138× |
+
+Recurrence: a month view of a weekly event takes about 9 µs, a year of daily occurrences about 0.2 ms,
+and the next 20 runs of a cron job about 0.17 ms.
+
+Where the speed comes from: time-zone offsets are cached per day (and computed exactly on days when the clocks
+change), common ISO strings use a hand-written parser, format strings are compiled once, and calendar maths
+uses integer formulas instead of creating `Date` objects.
+
+---
+
 ## Compatibility
 
 - **Node** 20.19 or newer. **Browsers:** current Chrome, Edge, Firefox and Safari.
@@ -633,6 +660,7 @@ npm install
 npm test          # runs the TypeScript sources directly, including every README example
 npm run build     # dist/ with .js, .d.ts and minified builds
 npm run test:dist # build, then run the tests against dist/
+npm run bench     # speed benchmarks, with Day.js for comparison
 ```
 
 MIT licensed.

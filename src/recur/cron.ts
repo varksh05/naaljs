@@ -1,6 +1,6 @@
 import { daysInMonth } from '../calendar.ts'
 import { naal, type NaalInput } from '../naal.ts'
-import { normalizeZone, utcFromParts, wallToEpoch } from '../zone.ts'
+import { normalizeZone, utcFromParts, wallOfMs, wallToEpoch } from '../zone.ts'
 import { Schedule } from './schedule.ts'
 
 export interface CronOptions {
@@ -174,7 +174,7 @@ export class Cron extends Schedule {
   }
 
   #dayMatches(y: number, M: number, D: number): boolean {
-    const dow = new Date(utcFromParts(y, M, D)).getUTCDay()
+    const dow = (((Math.floor(utcFromParts(y, M, D) / 86400000) % 7) + 11) % 7)
     const dim = daysInMonth(y, M)
     const domOk = () => {
       if (this.#dom.values.has(D)) return true
@@ -208,9 +208,7 @@ export class Cron extends Schedule {
   #nextWall(cur: number): number | null {
     const limitYear = new Date(cur).getUTCFullYear() + 400
     for (;;) {
-      const d = new Date(cur)
-      const y = d.getUTCFullYear(), M = d.getUTCMonth(), D = d.getUTCDate()
-      const h = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds()
+      const { y, M, D, h, m, s } = wallOfMs(cur)
       if (y > limitYear || y > 9999) return null
       if (!this.#month.values.has(M + 1)) { cur = utcFromParts(y, M + 1, 1); continue }
       if (!this.#dayMatches(y, M, D)) { cur = utcFromParts(y, M, D + 1); continue }
@@ -235,11 +233,7 @@ export class Cron extends Schedule {
     for (;;) {
       const next = this.#nextWall(cur)
       if (next === null) return
-      const d = new Date(next)
-      const inst = wallToEpoch(
-        { y: d.getUTCFullYear(), M: d.getUTCMonth(), D: d.getUTCDate(), h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(), ms: 0 },
-        this.tz,
-      )
+      const inst = wallToEpoch(wallOfMs(next), this.tz)
       cur = next + unit
       if (inst < from || inst <= last) continue
       if (this.#endMs !== undefined && inst > this.#endMs) return

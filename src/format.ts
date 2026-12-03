@@ -41,8 +41,7 @@ export function formatDate(ctx: FormatContext, fmt: string): string {
   const loc = () => weekOfYear(w.y, w.M, w.D, ctx.weekStart, names().week.minimalDays)
   const h12 = w.h % 12 || 12
 
-  return fmt.replace(TOKEN, (tok, escaped: string | undefined) => {
-    if (escaped !== undefined) return escaped
+  const value = (tok: string): string => {
     if (LOCALIZED[tok]) return ctx.intl(LOCALIZED[tok])
     switch (tok) {
       case 'YYYY': return w.y >= 0 && w.y <= 9999 ? pad(w.y, 4) : (w.y < 0 ? '-' : '+') + pad(Math.abs(w.y), 6)
@@ -90,7 +89,38 @@ export function formatDate(ctx: FormatContext, fmt: string): string {
       default: // S… fractional seconds
         return pad(w.ms, 3).padEnd(tok.length, '0').slice(0, tok.length)
     }
-  })
+  }
+
+  // Compiled parts alternate literal text (even index) and tokens (odd index).
+  const parts = compile(fmt)
+  let out = parts[0]
+  for (let i = 1; i < parts.length; i += 2) out += value(parts[i]) + parts[i + 1]
+  return out
+}
+
+const compiled = new Map<string, string[]>()
+
+/** Split a format string once into [literal, token, literal, token, …, literal] and cache it. */
+function compile(fmt: string): string[] {
+  let parts = compiled.get(fmt)
+  if (parts) return parts
+  parts = []
+  let lit = ''
+  let last = 0
+  for (const m of fmt.matchAll(TOKEN)) {
+    lit += fmt.slice(last, m.index)
+    last = m.index! + m[0].length
+    if (m[1] !== undefined) {
+      lit += m[1] // [escaped] text
+    } else {
+      parts.push(lit, m[0])
+      lit = ''
+    }
+  }
+  parts.push(lit + fmt.slice(last))
+  if (compiled.size > 500) compiled.clear()
+  compiled.set(fmt, parts)
+  return parts
 }
 
 function zoneLongName(ctx: FormatContext): string {

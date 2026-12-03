@@ -4,8 +4,26 @@ export function isLeapYear(y: number): boolean {
   return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0
 }
 
+/**
+ * Calendar date for a day number (days since 1970-01-01, proleptic Gregorian), with no Date allocation.
+ * Howard Hinnant's civil_from_days. M is 0-11, dow 0 = Sunday.
+ */
+export function civilFromDays(n: number): { y: number; M: number; D: number; dow: number } {
+  const z = n + 719468
+  const era = Math.floor(z / 146097)
+  const doe = z - era * 146097
+  const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365)
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
+  const mp = Math.floor((5 * doy + 2) / 153)
+  const D = doy - Math.floor((153 * mp + 2) / 5) + 1
+  const M = mp < 10 ? mp + 2 : mp - 10
+  return { y: yoe + era * 400 + (M <= 1 ? 1 : 0), M, D, dow: (((n % 7) + 7 + 4) % 7) }
+}
+
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
 export function daysInMonth(y: number, M: number): number {
-  return [31, isLeapYear(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][M]
+  return M === 1 && isLeapYear(y) ? 29 : MONTH_DAYS[M]
 }
 
 export function daysInYear(y: number): number {

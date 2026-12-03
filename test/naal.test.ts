@@ -62,6 +62,19 @@ describe('parsing', () => {
     assert.equal(naal(fake).format('HH:mm'), '05:30')
   })
 
+  test('the fast ISO parser agrees with the full parser', () => {
+    const cases = [
+      '2026-12-04', '2026-12-04T09:00', '2026-12-04T09:00:00', '2026-12-04 09:00:00', '2026-12-04t09:00:00z',
+      '2026-12-04T09:00:00.1Z', '2026-12-04T09:00:00.123456789+05:30', '2026-12-04T09:00-08:00', '2024-02-29',
+      '2026-02-29', '2026-13-01', '2026-12-04T24:00:00', '2026-12-04T24:00:01', '2026-12-04T23:60',
+      '2026-12-04T09:00:60Z', '0099-01-01', '2026-12-04T09:00:00.Z', '2026-12-04T09:00:00+0530', '2026-12-04X',
+    ]
+    for (const c of cases) {
+      // a leading space skips the fast path; the full parser trims it
+      assert.equal(naal(c, { zone: NY }).valueOf(), naal(` ${c}`, { zone: NY }).valueOf(), c)
+    }
+  })
+
   test('null and garbage are invalid', () => {
     assert.equal(naal(null).isValid(), false)
     assert.equal(naal('not a date').isValid(), false)
@@ -153,6 +166,20 @@ describe('time zones', () => {
     assert.equal(naal().tz('Asia/Saigon').timezone(), 'Asia/Ho_Chi_Minh')
     assert.equal(naal('2026-12-04T10:00[Asia/Calcutta]').toZonedISOString(), '2026-12-04T10:00:00+05:30[Asia/Kolkata]')
     assert.doesNotMatch(naal.guess(), /^Asia\/Calcutta$/)
+  })
+
+  test('cached zone offsets equal uncached Intl offsets at every quarter hour of a year', async () => {
+    const z: typeof import('../src/zone.ts') = await import(process.env.NAAL_DIST ? '../dist/zone.js' : '../src/zone.ts')
+    const zones = ['America/New_York', 'Australia/Lord_Howe', 'America/Santiago', 'Asia/Tehran', 'Europe/Dublin', 'Pacific/Chatham']
+    for (const zone of zones) {
+      for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 15 * 60000) {
+        if (z.offsetAt(t, zone) !== z.offsetAtUncached(t, zone)) assert.fail(`${zone} at ${new Date(t).toISOString()}`)
+      }
+      // and around each transition, minute by minute, starting from a cold cache for that day
+      for (let t = Date.UTC(2026, 3, 5, 12) - 3 * 3600000; t < Date.UTC(2026, 3, 5, 12) + 3 * 3600000; t += 60000) {
+        assert.equal(z.offsetAt(t, zone), z.offsetAtUncached(t, zone), `${zone} at ${new Date(t).toISOString()}`)
+      }
+    }
   })
 
   test('unknown zones throw', () => {

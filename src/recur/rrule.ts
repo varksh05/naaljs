@@ -1,8 +1,8 @@
-import { dayOfYear, daysInMonth, daysInYear, weekOfYear, weeksInYear } from '../calendar.ts'
+import { civilFromDays, dayOfYear, daysInMonth, daysInYear, weekOfYear, weeksInYear } from '../calendar.ts'
 import { formatList } from '../intl.ts'
 import { localeData, ordinal } from '../locale.ts'
 import { Naal, naal, type NaalInput } from '../naal.ts'
-import { normalizeZone, utcFromParts, wallToEpoch, type Wall } from '../zone.ts'
+import { normalizeZone, utcFromParts, wallOfMs, wallToEpoch, type Wall } from '../zone.ts'
 import { Schedule } from './schedule.ts'
 
 // ---------------------------------------------------------------------------
@@ -128,17 +128,11 @@ function parseByDay(v: ByDay): DayRule {
 
 const dayNum = (y: number, M: number, D: number) => Math.floor(utcFromParts(y, M, D) / DAY)
 
-function fromDay(n: number) {
-  const d = new Date(n * DAY)
-  return { y: d.getUTCFullYear(), M: d.getUTCMonth(), D: d.getUTCDate(), dow: d.getUTCDay() }
-}
+const fromDay = civilFromDays
 
 function wallOf(ms: number): Wall {
-  const d = new Date(ms)
-  return {
-    y: d.getUTCFullYear(), M: d.getUTCMonth(), D: d.getUTCDate(),
-    h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(), ms: 0,
-  }
+  const w = wallOfMs(ms)
+  return { y: w.y, M: w.M, D: w.D, h: w.h, m: w.m, s: w.s, ms: 0 }
 }
 
 const isDateOnly = (v: unknown) => typeof v === 'string' && /^\d{4}-?\d{2}-?\d{2}$/.test(v.trim())
