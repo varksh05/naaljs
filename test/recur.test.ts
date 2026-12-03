@@ -75,6 +75,11 @@ describe('RRULE: RFC 5545 examples', () => {
     assert.deepEqual(dates(leap), ['2024-02-29', '2028-02-29', '2032-02-29'])
   })
 
+  test('interval counts from the week of DTSTART', () => {
+    const r = rrule({ freq: 'weekly', interval: 2, byDay: 'TU', dtstart: '2027-01-01 10:00', tz: 'UTC', count: 2 })
+    assert.deepEqual(dates(r), ['2027-01-12', '2027-01-26'])
+  })
+
   test('negative month day: last day of every month', () => {
     const r = rrule({ freq: 'monthly', byMonthDay: -1, dtstart: '2026-01-01', tz: 'UTC', count: 3 })
     assert.deepEqual(dates(r), ['2026-01-31', '2026-02-28', '2026-03-31'])

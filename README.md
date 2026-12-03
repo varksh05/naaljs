@@ -1,234 +1,638 @@
 # naaljs.io
 
-*naal (நாள்) means “day” in Tamil.*
+A date library for JavaScript and TypeScript with real time zones, every language, and recurring events.
+It uses the same API as Day.js. *naal (நாள்) means "day" in Tamil.*
 
 ```bash
 npm i naaljs
 ```
 
+```js
+import { naal } from 'naaljs'
 
-**Dates, done right.** A small, immutable, timezone-aware date library with a Day.js-compatible API.
-Time zones, every locale, relative time, durations, custom parsing and business days are built in:
-no plugins, no locale files, zero dependencies. About 10 KB min+gzip with everything included.
+naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A') // → 'Friday, 4 Dec 2026 2:30 PM'
+```
+
+- **One import:** time zones, all languages, relative time ("3 hours ago"), durations, strict parsing and
+  business days are built in. No plugins, no locale files, no dependencies.
+- **Recurring events and cron:** `naaljs/recur` expands calendar repeat rules (RFC 5545, as used by Google
+  Calendar and Outlook) and cron expressions in any time zone.
+- **Same answer on server and browser:** what you store and calculate never depends on the runtime.
+- **Size:** about 12 KB gzipped, or 19 KB with `naaljs/recur`. ESM with TypeScript types.
+
+**Contents:** [Rules to know](#rules-to-know) · [Common tasks](#common-tasks) ·
+[Recurring events and cron](#recurring-events-and-cron) · [Backend and frontend](#backend-and-frontend) ·
+[API reference](#api-reference) · [Errors](#errors-and-invalid-input) · [Coming from Day.js](#coming-from-dayjs) ·
+[Compatibility](#compatibility)
+
+---
+
+## Rules to know
+
+Read these before writing code with naaljs, whether you are a developer or a coding agent.
+Most date bugs come from one of them.
+
+1. **Every value is immutable.** Methods return a new value: write `d = d.add(1, 'day')`, not `d.add(1, 'day')`.
+2. **Months are 0–11 in naaljs** (`month()`, `set('month', …)`, `{ month: 11 }`), as in Day.js and `Date`.
+   **Months are 1–12 in recurrence rules and cron** (`byMonth: 12`, `0 0 1 12 *`), as in their standards.
+3. **Weekdays:** `day()` is 0 (Sunday) to 6 (Saturday). `isoWeekday()` is 1 (Monday) to 7 (Sunday).
+   Recurrence rules use `'MO'`…`'SU'`.
+4. **A string without an offset is a wall-clock time** in the zone you pass, or in the default zone if you
+   pass none. `naal('2026-12-04')` is midnight local time, not UTC (unlike `new Date('2026-12-04')`).
+   A string with `Z` or `+05:30` is an exact instant.
+5. **Always name the time zone** in server code and anywhere that runs on more than one machine.
+   "Local" means UTC on most servers and the user's zone in a browser.
+6. **Store machine formats only:** `toISOString()`, `valueOf()` (epoch ms), or `toZonedISOString()` when the zone
+   matters. Never store text from `format('LL')`, `fromNow()` or other human-readable output.
+7. **Days and hours behave differently across daylight-saving changes.** `add(1, 'day')` keeps the clock time
+   (9:00 → 9:00 tomorrow). `add(24, 'hour')` adds exactly 24 hours of elapsed time.
+8. **Bad dates don't throw; bad settings do.** Unparseable or impossible dates (`'2026-02-30'`) give an
+   invalid value: check `isValid()`. Unknown zones, units or locales throw `RangeError`.
+9. **`diff()` truncates toward zero.** Pass `true` as the third argument for a fractional result.
+10. **Range boundaries:** `between()` includes both ends. `after()`, `before()` and `take()` exclude the date you
+    pass. `isBetween()` excludes both ends unless you pass `'[]'`.
+
+---
+
+## Common tasks
+
+Every example below is checked by the test suite (`npm test`), so the outputs shown are real.
+
+### Show a stored time to a user in their time zone
 
 ```js
 import { naal } from 'naaljs'
 
-naal('2026-12-04T09:00Z').tz('Asia/Kolkata').format('dddd HH:mm z') // "Friday 14:30 GMT+5:30"
-naal().locale('ta').format('dddd, D MMMM')                          // "வெள்ளி, 4 டிசம்பர்"
-naal().subtract(3, 'hour').fromNow()                                // "3 hours ago"
-naal('2026-12-04').addBusinessDays(3, { holidays: ['2026-12-08'] }) // Thu 10 Dec
-naal.duration('PT1H30M').asMinutes()                                // 90
+const stored = '2026-12-04T09:00:00.000Z' // from your database
+const userTz = 'America/New_York'         // saved per user, from naal.guess() in their browser
+
+naal(stored).tz(userTz).format('ddd, MMM D [at] h:mm A z') // → 'Fri, Dec 4 at 4:00 AM EST'
+naal(stored).tz(userTz).format('LLLL')                    // → 'Friday, December 4, 2026 at 4:00 AM'
 ```
 
-## What it adds over Day.js
+### Save a time the user entered in their zone
 
-| | Day.js | naal |
-|---|---|---|
-| IANA time zones, DST-correct | `utc` + `timezone` plugins | built in; skipped/repeated hours follow Temporal's rules |
-| Locales | one import per locale | every locale the runtime's `Intl` knows |
-| Relative time | plugin | built in, any language, `long`/`short`/`narrow` |
-| Durations | plugin | ISO 8601 in/out, `normalize()`, `toLocaleString()` |
-| Custom parse formats | plugin; `31/02` overflows | built in; impossible dates are invalid |
-| Business days & holidays | — | `addBusinessDays`, `businessDaysUntil`, locale weekends |
-| ISO week, quarter, day of year | 3 plugins | built in |
-| RFC 9557 / Temporal strings | — | parse and `toZonedISOString()` → `…+05:30[Asia/Kolkata]` |
-| Calendar-precise difference | — | `a.durationTo(b)` → `P2Y9M5DT10H` |
+```js
+import { naal } from 'naaljs'
 
-## API at a glance
+const picked = naal.tz('2026-12-04 18:30', 'Asia/Kolkata') // wall time in that zone
 
-**Create:** `naal(input?, format?, strict?)`, `naal.utc()`, `naal.tz(input, zone)`, `naal.unix(s)`.
-Input can be a string, `Date`, epoch ms, `[y, M, D, …]`, `{ year, month, date, … }`, another `naal`,
-or anything with `epochMilliseconds` (Temporal objects).
+picked.toISOString()      // → '2026-12-04T13:00:00.000Z'
+picked.valueOf()          // → 1796389200000
+picked.toZonedISOString() // → '2026-12-04T18:30:00+05:30[Asia/Kolkata]'
 
-**Get / set:** `year() month() date() day() hour() minute() second() millisecond()`,
-`quarter() dayOfYear() week() isoWeek() isoWeekday() weekday()`, `get(unit)`, `set(unit, v)` / `set({ … })`.
-Months are 0-11, as in Day.js.
+// Reading it back restores the instant, and the zone too when you saved the zoned string.
+naal('2026-12-04T18:30:00+05:30[Asia/Kolkata]').timezone() // → 'Asia/Kolkata'
+```
 
-**Manipulate:** `add(n, unit)`, `add({ months: 1, hours: 2 })`, `add('P1DT12H')`, `subtract`, `startOf`,
-`endOf`, `round(unit)`, `clamp(min, max)`. Units of a day or longer keep the wall-clock time across DST;
-hours and shorter add elapsed time.
+### Convert between time zones
 
-**Zones:** `tz(zone, keepLocalTime?)`, `utc()`, `local()`, `utcOffset()`, `timezone()`, `isDST()`,
-`naal.guess()`, `naal.zones()`.
+```js
+import { naal } from 'naaljs'
 
-**Display:** `format(tokens)`, `toLocaleString(intlOptions, locale?)`, `from / fromNow / to / toNow`,
-`calendar()`, `toISOString()`, `toZonedISOString()`, `toTemporal()`, `toJSON()`, `toObject()`, `toArray()`.
+const meeting = naal.tz('2026-12-04 10:00', 'Europe/London')
 
-**Query:** `diff(other, unit, float?)`, `durationTo(other)`, `isBefore / isAfter / isSame / isSameOrBefore /
-isSameOrAfter / isBetween` (all with unit granularity), `isToday / isTomorrow / isYesterday / isPast / isFuture`,
-`isLeapYear()`, `daysInMonth()`, `isValid()`.
+meeting.tz('Asia/Tokyo').format('YYYY-MM-DD HH:mm')        // → '2026-12-04 19:00'
+meeting.tz('America/Los_Angeles').format('YYYY-MM-DD HH:mm') // → '2026-12-04 02:00'
+meeting.utcOffset()                                        // → 0
+meeting.tz('Asia/Kathmandu').utcOffset()                   // → 345
 
-**Business days:** `isWeekend()`, `isBusinessDay({ holidays })`, `addBusinessDays(n, { holidays, weekend })`,
-`subtractBusinessDays`, `businessDaysUntil(other)`.
+// Same wall time in another zone (a different instant): keepLocalTime = true
+meeting.tz('Asia/Tokyo', true).format('HH:mm Z')           // → '10:00 +09:00'
+```
 
-**Collections:** `naal.min`, `naal.max`, `naal.sort`, `naal.range(start, end, { unit, step })`.
+### Do date math
 
-**Durations:** `naal.duration(5, 'minutes' | { … } | 'P1Y2M')` → `as(unit)`, `asHours()`…, `add`, `subtract`,
-`negate`, `abs`, `normalize`, `humanize(withSuffix)`, `format('HH:mm:ss')`, `toLocaleString(locale)`,
-`toISOString()`.
+```js
+import { naal } from 'naaljs'
 
-**Config & plugins:** `naal.config({ locale, zone, weekStart })`, `naal.locale('ta')`,
-`naal.extend((option, NaalClass, naal) => { … })`.
+const d = naal.utc('2026-01-31 10:00')
 
-### Format tokens
+d.add(1, 'month').format('YYYY-MM-DD')                    // → '2026-02-28'
+d.add({ days: 2, hours: 3 }).format('YYYY-MM-DD HH:mm')   // → '2026-02-02 13:00'
+d.add('P1W').format('YYYY-MM-DD')                         // → '2026-02-07'
+d.subtract(1, 'year').format('YYYY-MM-DD')                // → '2025-01-31'
+d.startOf('month').format('YYYY-MM-DD HH:mm')             // → '2026-01-01 00:00'
+d.endOf('day').format('HH:mm:ss.SSS')                     // → '23:59:59.999'
+d.startOf('isoWeek').format('ddd YYYY-MM-DD')             // → 'Mon 2026-01-26'
+```
 
-All Day.js tokens, plus `W WW` (ISO week), `GGGG` (ISO week-year), `E` (ISO weekday), `Qo`,
-`DDD DDDD` (day of year), `z zzz` (zone name), `S…SSSSSSSSS`, and the localized `L LL LLL LLLL LT LTS l ll lll llll`.
-Wrap literal text in `[brackets]`.
+### Compare and measure
 
-## Using naaljs on the backend and the frontend
+```js
+import { naal } from 'naaljs'
 
-The same code runs on Node and in the browser. Dates, arithmetic, time-zone conversion, recurrence and
-numeric formats like `YYYY-MM-DD HH:mm` come out identical on both, because naaljs computes them itself.
-So do week rules (first day of the week, weekend, week numbers), which come from a built-in CLDR 48 table
-rather than the runtime, and zone names: old names some runtimes report, like `Asia/Calcutta`, become the
-current IANA name (`Asia/Kolkata`) everywhere.
+const a = naal.utc('2026-12-04 10:00')
 
-Two things come from the runtime and can differ between a server and a browser:
+a.isBefore('2026-12-05')                          // → true
+a.isSame('2026-12-04 23:59', 'day')               // → true
+a.isBetween('2026-12-01', '2026-12-31')           // → true
+a.diff('2026-12-01', 'day')                       // → 3
+a.diff('2026-12-01', 'day', true)                 // → 3.4166666666666665
+a.diff('2025-12-04', 'month')                     // → 12
+a.durationTo('2027-03-01').toISOString()          // → 'P2M24DT14H'
+naal.max('2026-01-01', '2026-06-01').format('MMM') // → 'Jun'
+```
 
-- **Localized wording**: month names in other languages, `LL`/`LLLL`, `fromNow()`, `calendar()`. These come
-  from the runtime's Unicode data (ICU/CLDR), which changes between browser and Node versions. naaljs swaps
-  the special Unicode spaces Intl inserts (as in `2:30 PM`) for normal spaces, so strings compare equal;
-  turn that off with `naal.config({ normalizeSpaces: false })`.
-- **Time-zone rules**: when a country changes its DST rules, an outdated runtime gets future local times wrong.
-  Every library that uses the runtime's zone data shares this, Day.js and Temporal included.
+### Show relative time ("3 hours ago")
 
-### Rules that keep both sides in agreement
+```js
+import { naal } from 'naaljs'
 
-1. **Store and send machine formats only:** `toISOString()`, epoch ms, `toZonedISOString()` (keeps the zone),
-   or `as: 'record'` from recurrence queries. Never store a localized string.
-2. **Always name the time zone.** A server's "local" zone is usually UTC, a browser's is the user's.
-   Save each user's zone (`naal.guess()` in the browser), then pass it explicitly:
-   `naal(x).tz(user.tz)`, `rrule({ …, tz: event.tz })`, `cron(expr, { tz })`.
-   On the server, `naal.config({ zone: 'UTC' })` makes any place you forgot behave the same on every machine.
-3. **Expand recurrence on the server, display in the browser.** The occurrences are the same either way;
-   the server is where they go into the database.
-4. **Make localized text in the browser**, in the user's language. If you render on the server too, pass the
-   same `locale` and `tz` on both sides. If the text can still differ (relative times like "3 minutes ago" change
-   as time passes), render it only on the client.
-5. **Keep Node updated** to get current time-zone data. Browsers update their own.
-6. **Compare runtimes** when something looks off: `naal.environment()` reports the ICU, CLDR and
-   time-zone data versions (on Node), the zone and locale, and which Intl features are present. Log it on both sides.
+const now = naal.utc('2026-12-04 12:00')
 
-Runtimes missing newer Intl APIs (some React Native engines, slim ICU builds) still work: relative time,
-lists and durations fall back to English instead of throwing, and week rules are unaffected.
+now.subtract(3, 'hour').from(now)                       // → '3 hours ago'
+now.add(1, 'day').from(now)                             // → 'tomorrow'
+now.subtract(2, 'month').from(now, { style: 'short' })  // → '2 mo. ago'
+now.subtract(3, 'hour').from(now, { locale: 'de' })     // → 'vor 3 Stunden'
+now.add(1, 'day').hour(9).calendar(now)                 // → 'Tomorrow at 9:00 AM'
 
-## Recurring events and cron: `naaljs/recur`
+// In an app, compare with the current time instead:
+// someDate.fromNow()
+```
 
-Repeating calendar events (RFC 5545 RRULE, the format Google Calendar, Outlook and Apple Calendar use)
-and cron schedules, both computed in a named time zone so "9:00 every Monday" stays 9:00 across DST.
-A separate entry point: apps that only import `naaljs` don't pay for it.
+### Show dates in another language
+
+No locale files to load: any language the runtime supports works.
+
+```js
+import { naal } from 'naaljs'
+
+const d = naal.utc('2026-12-04 14:30')
+
+d.locale('ta').format('dddd, D MMMM YYYY') // → 'வெள்ளி, 4 டிசம்பர் 2026'
+d.locale('de').format('LLLL')              // → 'Freitag, 4. Dezember 2026 um 14:30'
+d.locale('ja').format('LL')                // → '2026年12月4日'
+d.locale('en-GB').format('L')              // → '04/12/2026'
+d.locale('en-GB').startOf('week').format('dddd') // → 'Monday'
+
+naal.locale('fr') // set the default for new values
+naal.locale('en')
+```
+
+### Parse a custom format
+
+```js
+import { naal } from 'naaljs'
+
+naal('04/12/2026 3:15 PM', 'DD/MM/YYYY h:mm A').format('YYYY-MM-DD HH:mm')  // → '2026-12-04 15:15'
+naal('4 décembre 2026', 'D MMMM YYYY', 'fr').month()                        // → 11
+naal('2026/12/04', ['DD-MM-YYYY', 'YYYY/MM/DD']).format('YYYY-MM-DD')     // → '2026-12-04'
+
+naal('31/02/2026', 'DD/MM/YYYY').isValid()        // → false
+naal('4/12/2026', 'DD/MM/YYYY', true).isValid()   // → false
+```
+
+The third argument `true` turns on strict mode: the input must match the format exactly.
+
+### Count business days
+
+The weekend follows the locale: Saturday–Sunday by default, Friday–Saturday for `ar-SA`, Sunday only for `hi-IN`.
+
+```js
+import { naal } from 'naaljs'
+
+const friday = naal.utc('2026-12-04')
+
+friday.addBusinessDays(1).format('ddd D MMM')                                // → 'Mon 7 Dec'
+friday.addBusinessDays(3, { holidays: ['2026-12-08'] }).format('ddd D MMM')  // → 'Thu 10 Dec'
+friday.businessDaysUntil('2026-12-31', { holidays: ['2026-12-25'] })         // → 18
+friday.locale('ar-SA').isWeekend()                                           // → true
+```
+
+### Work with durations
+
+```js
+import { naal } from 'naaljs'
+
+naal.duration('PT1H30M').asMinutes()                  // → 90
+naal.duration(5025000).format('H[h] mm[m]')           // → '1h 23m'
+naal.duration(90, 'minutes').normalize().toISOString() // → 'PT1H30M'
+naal.duration({ hours: 2 }).humanize(true)            // → 'in 2 hours'
+naal.duration({ hours: 1, minutes: 30 }).toLocaleString('en') // → '1 hour, 30 minutes'
+```
+
+---
+
+## Recurring events and cron
 
 ```js
 import { rrule, cron } from 'naaljs/recur'
+```
+
+`naaljs/recur` is a separate import, so apps that don't use it don't download it.
+
+### Create a repeating event and list its dates
+
+```js
+import { rrule } from 'naaljs/recur'
 
 const standup = rrule({
   freq: 'weekly',
   byDay: ['MO', 'WE', 'FR'],
-  dtstart: '2026-12-07 09:00', // wall time in tz
-  tz: 'Asia/Kolkata',
-  until: '2027-06-30',
-  exdate: ['2026-12-25 09:00'], // cancelled occurrence
+  dtstart: '2026-12-07 09:00',    // first occurrence, a wall time in tz
+  tz: 'Asia/Kolkata',             // the event's zone: 9:00 stays 9:00 there
+  until: '2027-06-30',            // optional end (inclusive); or count: 20
+  exdate: ['2026-12-25 09:00'],   // optional cancelled occurrences
 })
 
-standup.between('2026-12-01', '2026-12-31', { as: 'iso' })
-standup.after()                       // next occurrence from now
-standup.take(5, { as: 'zoned' })      // next 5
-standup.toText()                      // "every week on Monday, Wednesday, and Friday at 9:00 AM until June 30, 2027"
+standup.between('2026-12-21', '2026-12-31', { as: 'local' })
+// → ['2026-12-21T09:00:00', '2026-12-23T09:00:00', '2026-12-28T09:00:00', '2026-12-30T09:00:00']
 
-cron('0 9 * * MON-FRI', { tz: 'America/New_York' }).take(3, { as: 'iso' })
-cron('0 18 L * *', { tz: 'Europe/London' }).after()   // 6 PM on the last day of each month
+standup.after('2026-12-07 09:00', { as: 'iso' }) // → '2026-12-09T03:30:00.000Z'
+standup.toText() // → 'every week on Monday, Wednesday, and Friday at 9:00 AM until June 30, 2027'
 ```
 
-### Rules
+More rule shapes:
 
-- **Frequencies:** `yearly`, `monthly`, `weekly`, `daily`, `hourly`, `minutely`, `secondly`, with `interval`,
-  `count` and `until`.
-- **Filters:** `byMonth` (1-12, as in RFC 5545), `byWeekNo`, `byYearDay`, `byMonthDay` (negative counts from the end),
-  `byDay` (`'MO'`, `'1FR'` first Friday, `'-1FR'` last Friday), `byHour`, `byMinute`, `bySecond`, `bySetPos`, `wkst`.
-- **Exceptions:** `exdate` removes occurrences and `rdate` adds one-offs. `count` counts the rule before `exdate`
-  is applied, as RFC 5545 says.
-- **All-day events:** `allDay: true` makes occurrences calendar dates (`'2026-12-25'`).
-- **Impossible dates are skipped, not shifted:** monthly on the 31st skips short months, and Feb 29 occurs only in leap years.
-- **DST:** a time that doesn't exist (02:30 when clocks jump forward) runs at the shifted time (03:30).
-  A repeated time runs once, at the first of the two.
+```js
+import { rrule } from 'naaljs/recur'
 
-### Cron
+const tz = 'UTC'
+const first = (r) => r.all({ limit: 3, as: (d) => d.format('ddd YYYY-MM-DD') })
 
-- Takes 5 fields, or 6 with seconds first. Supports `*`, `,`, `-`, `/`, names (`JAN`, `MON`), `7` = Sunday,
-  wrap-around ranges (`FRI-MON`) and macros (`@daily`, `@hourly`, `@weekly`, `@monthly`, `@yearly`).
-- Quartz extras: `L` (last day), `L-2`, `15W` (nearest weekday), `LW`, `5L` (last Friday), `5#3` (third Friday).
-- When both day-of-month and day-of-week are set, either can match, as in standard cron.
-- Options: `tz`, `start`, `end`. DST works the same way as for rules.
+first(rrule({ freq: 'monthly', byDay: '1MO', dtstart: '2027-01-01 10:00', tz }))   // → ['Mon 2027-01-04', 'Mon 2027-02-01', 'Mon 2027-03-01']
+first(rrule({ freq: 'monthly', byDay: '-1FR', dtstart: '2027-01-01 10:00', tz }))  // → ['Fri 2027-01-29', 'Fri 2027-02-26', 'Fri 2027-03-26']
+first(rrule({ freq: 'monthly', byMonthDay: -1, dtstart: '2027-01-01 10:00', tz })) // → ['Sun 2027-01-31', 'Sun 2027-02-28', 'Wed 2027-03-31']
+first(rrule({ freq: 'monthly', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], bySetPos: -1, dtstart: '2027-01-01 10:00', tz })) // → ['Fri 2027-01-29', 'Fri 2027-02-26', 'Wed 2027-03-31']
+first(rrule({ freq: 'weekly', interval: 2, byDay: 'TU', dtstart: '2027-01-05 10:00', tz }))  // → ['Tue 2027-01-05', 'Tue 2027-01-19', 'Tue 2027-02-02']
+first(rrule({ freq: 'yearly', byMonth: 11, byDay: '4TH', dtstart: '2026-01-01 10:00', tz }))  // → ['Thu 2026-11-26', 'Thu 2027-11-25', 'Thu 2028-11-23']
+first(rrule({ freq: 'daily', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], count: 3, dtstart: '2026-12-04 10:00', tz })) // → ['Fri 2026-12-04', 'Mon 2026-12-07', 'Tue 2026-12-08']
+first(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz }))         // → ['Fri 2026-12-25', 'Sat 2027-12-25', 'Mon 2028-12-25']
+```
 
-### Queries (both rules and cron)
+### Store a repeating event in a database
+
+Store the **rule**, not every occurrence, then expand it when you need dates.
+
+```js
+import { rrule } from 'naaljs/recur'
+
+const event = rrule({ freq: 'weekly', byDay: ['MO', 'WE'], dtstart: '2026-12-07 09:00', tz: 'Asia/Kolkata', exdate: ['2026-12-09 09:00'] })
+
+// Option 1: one text column in RFC 5545 format (other calendar software can read it)
+const text = event.toString()
+text // → 'DTSTART;TZID=Asia/Kolkata:20261207T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\nEXDATE;TZID=Asia/Kolkata:20261209T090000'
+
+// Option 2: a JSON column
+const json = event.toJSON()
+json.dtstart // → '2026-12-07T09:00:00+05:30[Asia/Kolkata]'
+
+// Load either form back: the occurrences are identical
+rrule(text).take(2, { from: '2026-12-01', as: 'local' }) // → ['2026-12-07T09:00:00', '2026-12-14T09:00:00']
+rrule(json).take(2, { from: '2026-12-01', as: 'local' }) // → ['2026-12-07T09:00:00', '2026-12-14T09:00:00']
+
+// Edit: cancel one more occurrence, or end the series. with() returns a new rule.
+event.with({ exdate: [...json.exdate, '2026-12-14 09:00'] }).take(2, { from: '2026-12-01', as: 'local' }) // → ['2026-12-07T09:00:00', '2026-12-16T09:00:00']
+event.with({ until: '2026-12-31' }).isInfinite() // → false
+```
+
+To find "events between X and Y" in SQL, store `series_start` and `series_end` columns next to the rule
+(`series_end` is `null` when the event never ends), filter rows on them, then call `between()` on each match.
+For reminders, save only the next few occurrences (`take(5, { as: 'record' })`) and add more as they pass.
+
+### Build a calendar view
+
+`instances()` returns start and end times for every occurrence that overlaps a range. That includes one that
+started before the range and is still running.
+
+```js
+import { rrule } from 'naaljs/recur'
+
+const nightShift = rrule({ freq: 'daily', dtstart: '2026-12-01 23:00', tz: 'UTC' })
+
+nightShift.instances('2026-12-03', '2026-12-04', { duration: { hours: 8 }, as: 'local' })
+// → [{ start: '2026-12-02T23:00:00', end: '2026-12-03T07:00:00' }, { start: '2026-12-03T23:00:00', end: '2026-12-04T07:00:00' }]
+```
+
+### Schedule jobs with cron
+
+A cron expression is five fields: `minute hour day-of-month month day-of-week`.
+
+```js
+import { cron } from 'naaljs/recur'
+
+const job = cron('0 9 * * MON-FRI', { tz: 'Asia/Kolkata' }) // weekdays at 9:00 in India
+
+job.take(3, { from: '2026-12-04 10:00', as: 'iso' })
+// → ['2026-12-07T03:30:00.000Z', '2026-12-08T03:30:00.000Z', '2026-12-09T03:30:00.000Z']
+
+cron('0 18 L * *', { tz: 'UTC' }).after('2027-02-01', { as: 'local' })  // → '2027-02-28T18:00:00'
+cron('0 10 * * FRI#3', { tz: 'UTC' }).after('2026-12-01', { as: 'local' }) // → '2026-12-18T10:00:00'
+```
+
+| Expression | Runs |
+|---|---|
+| `*/15 * * * *` | every 15 minutes |
+| `0 9 * * MON-FRI` | 9:00 on weekdays |
+| `30 18 * * FRI` | 18:30 on Fridays |
+| `0 0 1 * *` or `@monthly` | midnight on the 1st |
+| `0 18 L * *` | 18:00 on the last day of the month |
+| `0 10 * * 5#3` | 10:00 on the third Friday |
+| `0 9 15W * *` | 9:00 on the weekday nearest the 15th |
+| `*/10 * * * * *` | every 10 seconds (6 fields: seconds first) |
+
+**Use a repeat rule for calendar events.** It has a start date, an end, occurrence counts, cancelled dates and all-day events.
+**Use cron for background jobs**, such as sending a digest every morning.
+
+### Choosing the output format
+
+Every query takes `as`:
+
+| `as` | You get | Use it for |
+|---|---|---|
+| *(omitted)* | a naaljs value in the schedule's zone | more date math |
+| `'iso'` | `'2026-12-07T03:30:00.000Z'` | storing, APIs |
+| `'epoch'` / `'unix'` | `1796614200000` / `1796614200` | storing, sorting |
+| `'zoned'` | `'2026-12-07T09:00:00+05:30[Asia/Kolkata]'` | storing with the zone |
+| `'local'` | `'2026-12-07T09:00:00'` (all-day: `'2026-12-07'`) | display, grouping by day |
+| `'record'` | `{ utc, local, tz, epoch, allDay }` | inserting database rows |
+| `'date'` | a JavaScript `Date` | other libraries |
+| `(d) => …` | whatever the function returns | custom formats |
+
+### How repeat rules handle tricky dates
+
+- **Impossible dates are skipped:** "monthly on the 31st" skips short months; Feb 29 occurs only in leap years.
+- **Daylight saving:** the clock time stays fixed in the event's zone. A time that doesn't exist that day
+  (02:30 when clocks jump forward) moves forward to 03:30. A time that happens twice runs once.
+- **The start date** counts as an occurrence only when it matches the rule. Set `dtstart` to the first real
+  occurrence. With `interval`, the cycle counts from the week (or month) containing `dtstart`: "every 2 weeks on
+  Tuesday" starting on Friday 1 Jan 2027 first occurs on Tue 12 Jan, because the Tuesday of the starting week has
+  already passed.
+- **`count`** counts occurrences before cancelled dates (`exdate`) are removed, as the standard requires.
+
+---
+
+## Backend and frontend
+
+naaljs runs unchanged on Node and in browsers. These are identical everywhere because naaljs computes them itself:
+
+- instants, ISO strings and epoch values, date math, time-zone conversion
+- numeric formats such as `YYYY-MM-DD HH:mm`
+- recurrence and cron results
+- week rules (first day of week, weekend, week numbers), from a built-in Unicode CLDR 48 table
+- zone names: old names some runtimes report, like `Asia/Calcutta`, become `Asia/Kolkata`
+
+Two things come from the runtime and can differ:
+
+- **Wording of localized text** (`LL`, month names in other languages, `fromNow()`), which changes slightly
+  between browser and Node versions. naaljs replaces the invisible Unicode spaces that `Intl` inserts with
+  normal spaces so strings compare equal. Turn this off with `naal.config({ normalizeSpaces: false })`.
+- **Time-zone rules**: when a country changes its daylight-saving rules, an outdated runtime gets future times
+  wrong. Day.js and Temporal share this. Keep Node updated; browsers update themselves.
+
+**Recommended setup:**
+
+```js
+// server
+import { naal } from 'naaljs'
+naal.config({ zone: 'UTC' }) // code that forgets a zone behaves the same on every machine
+
+// browser: detect the user's zone once and save it on their profile
+const userTz = naal.guess() // e.g. 'Asia/Kolkata'
+```
+
+Then pass `user.tz` or `event.tz` explicitly everywhere. Expand recurring events on the server and
+generate human-readable text in the browser. If something differs between the two, log
+`naal.environment()` on both: it reports the Unicode and time-zone data versions, the zone and locale, and
+which `Intl` features exist. Runtimes without newer `Intl` features (some React Native engines) still work, with
+English fallbacks for relative time and durations.
+
+---
+
+## API reference
+
+`d` is a naaljs value. Methods that change a date return a new value.
+
+### Create
+
+| Call | Result |
+|---|---|
+| `naal()` | now |
+| `naal('2026-12-04')` | midnight in the default zone |
+| `naal('2026-12-04T10:30:00Z')`, `naal('…+05:30')` | that exact instant |
+| `naal('2026-12-04T10:30[Asia/Tokyo]')` | wall time in that zone (RFC 9557) |
+| `naal(input, { zone: 'Asia/Tokyo' })` | read `input` in that zone |
+| `naal.tz('2026-12-04 10:30', 'Asia/Tokyo')` | same as above |
+| `naal.utc('2026-12-04 10:30')` | read as UTC |
+| `naal('04/12/2026', 'DD/MM/YYYY')` | custom format; add `true` for strict |
+| `naal(1796389200000)` / `naal.unix(1796389200)` | from epoch ms / seconds |
+| `naal(new Date())`, `naal(otherNaal)` | from another date |
+| `naal({ year: 2026, month: 11, date: 4, hour: 9 })` | from fields (month 0–11) |
+| `naal([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
+| `naal(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
+
+Options object: `{ format, strict, locale, zone, utc, weekStart }`.
+
+### Read and change parts
+
+| Method | Notes |
+|---|---|
+| `year()` `month()` `date()` `day()` `hour()` `minute()` `second()` `millisecond()` | no argument reads, one argument returns a changed copy |
+| `quarter()` `dayOfYear()` `isoWeekday()` `weekday()` | read or set |
+| `week()` `weekYear()` | locale week number |
+| `isoWeek()` `isoWeekYear()` `isoWeeksInYear()` | ISO 8601 weeks |
+| `get(unit)` / `set(unit, value)` / `set({ year, month, … })` | generic forms |
+| `daysInMonth()` `isLeapYear()` | |
+
+Setting a month or year keeps the day inside the month: Mar 31 with `month(1)` gives Feb 28.
+
+### Calculate
+
+| Method | Notes |
+|---|---|
+| `add(n, unit)`, `subtract(n, unit)` | units: `year quarter month week day hour minute second millisecond` (plural and short forms like `'days'`, `'d'`, `'h'` work) |
+| `add({ months: 1, hours: 2 })`, `add('P1DT2H')`, `add(duration)` | several units at once |
+| `startOf(unit)`, `endOf(unit)` | also `'isoWeek'`; `'week'` follows the locale |
+| `round(unit)` | nearest boundary |
+| `clamp(min, max)` | keep within a range |
+
+### Compare
+
+| Method | Notes |
+|---|---|
+| `isBefore(x, unit?)` `isAfter(x, unit?)` `isSame(x, unit?)` | optional granularity: `isSame(x, 'day')` |
+| `isSameOrBefore` `isSameOrAfter` | |
+| `isBetween(a, b, unit?, '()')` | `'[]'`, `'[)'`, `'(]'` for inclusive ends |
+| `isToday()` `isTomorrow()` `isYesterday()` `isPast()` `isFuture()` | relative to now |
+| `diff(x, unit?, float?)` | truncated unless `float` is true |
+| `durationTo(x)` | exact calendar difference as a Duration |
+| `naal.min(...)` `naal.max(...)` `naal.sort([...])` | invalid dates are ignored |
+| `naal.range(start, end, { unit, step, exclusive })` | list of dates |
+
+### Time zones
+
+| Method | Notes |
+|---|---|
+| `tz(zone, keepLocalTime?)` | same instant in another zone, or same wall time if `keepLocalTime` |
+| `utc()` `local()` | shortcuts |
+| `timezone()` | zone name, e.g. `'Asia/Kolkata'` |
+| `utcOffset()` / `utcOffset('+05:30')` | minutes from UTC / switch to a fixed offset |
+| `isDST()` `isUTC()` `isLocal()` | |
+| `naal.guess()` | the runtime's zone |
+| `naal.zones()` | every zone the runtime knows |
+
+Zones can be IANA names (`'Europe/Paris'`), `'UTC'`, or fixed offsets (`'+05:30'`).
+
+### Output
+
+| Method | Example result |
+|---|---|
+| `format()` | `'2026-12-04T14:30:00+05:30'` |
+| `format('YYYY-MM-DD HH:mm')` | `'2026-12-04 14:30'` |
+| `toISOString()` | `'2026-12-04T09:00:00.000Z'` |
+| `toZonedISOString()` | `'2026-12-04T14:30:00+05:30[Asia/Kolkata]'` |
+| `valueOf()` / `unix()` | epoch ms / seconds |
+| `toDate()` | `Date` |
+| `toObject()` / `toArray()` | `{ year, month, date, … }` / `[2026, 11, 4, …]` |
+| `toLocaleString(intlOptions?, locale?)` | any `Intl.DateTimeFormat` options |
+| `from(x)` `to(x)` `fromNow()` `toNow()` | relative time; options `{ style, numeric, locale, withoutSuffix }` |
+| `calendar(reference?)` | `'Tomorrow at 9:00 AM'` |
+| `toTemporal()` | `Temporal.ZonedDateTime`, where available |
+| `JSON.stringify(d)` | ISO string, or `null` when invalid |
+
+### Format tokens
+
+| Token | Output | Token | Output |
+|---|---|---|---|
+| `YYYY` `YY` | `2026` `26` | `H` `HH` | `9` `09` (24-hour) |
+| `M` `MM` | `12` `12` | `h` `hh` | `9` `09` (12-hour) |
+| `MMM` `MMMM` | `Dec` `December` | `k` `kk` | `9` `09` (1–24) |
+| `D` `DD` `Do` | `4` `04` `4th` | `m` `mm` | `5` `05` |
+| `d` `dd` `ddd` `dddd` | `5` `Fr` `Fri` `Friday` | `s` `ss` | `3` `03` |
+| `E` | `5` (ISO weekday) | `SSS` | `007` (up to 9 `S`) |
+| `DDD` `DDDD` | `338` (day of year) | `A` `a` | `AM` `am` |
+| `Q` `Qo` | `4` `4th` | `Z` `ZZ` | `+05:30` `+0530` |
+| `W` `WW` `GGGG` | ISO week `49` `49`, year `2026` | `z` `zzz` | `GMT+5:30`, `India Standard Time` |
+| `w` `ww` `gggg` | locale week and year | `X` `x` | epoch seconds, ms |
+| `LT` `LTS` | `9:05 AM` `9:05:03 AM` | `L` `LL` | `12/04/2026` `December 4, 2026` |
+| `LLL` `LLLL` | with time, with weekday | `l` `ll` `lll` `llll` | shorter forms |
+
+Text in `[brackets]` is printed as is: `format('[Today is] dddd')`.
+
+### Business days
+
+`isWeekend()`, `isBusinessDay({ holidays })`, `addBusinessDays(n, { holidays, weekend })`,
+`subtractBusinessDays(n, …)`, `businessDaysUntil(x, …)`. `holidays` is a list of dates.
+`weekend` overrides the locale's weekend, as weekday numbers (0 = Sunday).
+
+### Durations
+
+`naal.duration(90, 'minutes')`, `naal.duration({ hours: 1, minutes: 30 })`, `naal.duration('PT1H30M')`.
+
+| Method | Notes |
+|---|---|
+| `as(unit)`, `asMinutes()`, `asHours()`, `asDays()`… | total in one unit |
+| `hours`, `minutes`, … | each part |
+| `add()` `subtract()` `negate()` `abs()` | arithmetic |
+| `normalize()` | 90 min → 1 h 30 min |
+| `humanize(withSuffix?)` | `'2 hours'`, `'in 2 hours'` |
+| `format('HH:mm:ss')` | tokens `Y M D H HH m mm s ss SSS` |
+| `toISOString()` / `toLocaleString(locale, style?)` | `'PT1H30M'` / `'1 hour, 30 minutes'` |
+
+### Recurrence: `rrule(options | text | json, defaults?)`
+
+| Option | Meaning |
+|---|---|
+| `freq` (required) | `'yearly'` `'monthly'` `'weekly'` `'daily'` `'hourly'` `'minutely'` `'secondly'` |
+| `dtstart` (required) | first occurrence; a string without offset is a wall time in `tz` |
+| `tz` | zone the event repeats in |
+| `interval` | every n periods (default 1) |
+| `count` / `until` | stop after n occurrences / after this date (inclusive) |
+| `byDay` | `'MO'`, `['MO', 'WE']`, `'1FR'` (first Friday), `'-1FR'` (last Friday) |
+| `byMonthDay` | `15`, `-1` (last day) |
+| `byMonth` | **1–12** |
+| `byYearDay`, `byWeekNo`, `byHour`, `byMinute`, `bySecond`, `bySetPos`, `wkst` | RFC 5545 parts |
+| `allDay` | occurrences are dates |
+| `exdate` / `rdate` | cancelled dates / extra dates |
+
+Rule methods: `toString()`, `toJSON()`, `toText(locale?)`, `with(changes)`, `isInfinite()`, plus the queries below.
+`parseRRule(text)` returns the options without creating a rule.
+
+### Cron: `cron(expression, { tz, start, end })`
+
+5 or 6 fields. Supports `*` `,` `-` `/`, names (`JAN`, `MON`), `7` as Sunday, ranges that wrap (`FRI-MON`),
+`@yearly` `@monthly` `@weekly` `@daily` `@hourly`, and `L` `L-2` `15W` `LW` `5L` `5#3`.
+When both day fields are set, either may match, as in standard cron.
+
+### Queries (repeat rules and cron)
 
 | Method | Returns |
 |---|---|
-| `between(from, to, { inclusive })` | occurrences in a range (inclusive by default) |
-| `after(date?)` / `before(date?)` | the next / previous occurrence (default: now) |
-| `take(n, { from })` | the next `n` occurrences |
-| `all({ limit })` | every occurrence (schedules that never end need `limit`) |
-| `instances(from, to, { duration })` | `{ start, end }` for events overlapping a range, including ones already running: what a calendar view needs |
-| `includes(date)` | whether a date is exactly an occurrence |
-| `for (const d of rule)` | iterate lazily |
+| `between(from, to, { as, inclusive, limit })` | occurrences in the range, including both ends by default |
+| `after(date?, { as, inclusive })` | next occurrence after `date` (default now), or `null` |
+| `before(date?, { as, inclusive })` | previous occurrence, or `null` |
+| `take(n, { from, as })` | next `n` after `from` (default now) |
+| `all({ limit, as })` | every occurrence; endless schedules need `limit` |
+| `instances(from, to, { duration, as })` | `{ start, end }` overlapping the range |
+| `includes(date)` | `true` if `date` is exactly an occurrence |
+| `for (const d of schedule)` | iterate lazily |
 
-Date strings without an offset are read in the schedule's time zone. Every query takes `as` to choose the output:
+Date strings without an offset are read in the schedule's zone.
 
-| `as` | Example |
+### Settings
+
+| Call | Effect |
 |---|---|
-| `'naal'` (default) | a `Naal` in the schedule's zone |
-| `'iso'` | `"2026-12-07T03:30:00.000Z"` |
-| `'zoned'` | `"2026-12-07T09:00:00+05:30[Asia/Kolkata]"` |
-| `'local'` | `"2026-12-07T09:00:00"` (all-day: `"2026-12-07"`) |
-| `'epoch'` / `'unix'` | `1796614200000` / `1796614200` |
-| `'date'` | a JS `Date` |
-| `'record'` | `{ utc, local, tz, epoch, allDay }`, ready to insert as a row |
-| `(d) => …` | anything you return |
+| `naal.config({ locale, zone, weekStart, normalizeSpaces })` | defaults for new values |
+| `naal.locale('ta')` | set the default locale |
+| `naal.localeData('ta')` | month and weekday names, week rules |
+| `naal.environment()` | runtime data versions and features |
+| `naal.extend(plugin)` | Day.js-style plugin: `(option, NaalClass, naal) => void` |
+| `naal.isNaal(x)` `naal.isDuration(x)` | type checks |
 
-### Storing in a database
+---
 
-Store the **rule**, not every occurrence. Expand it when you need dates.
+## Errors and invalid input
+
+| Situation | What happens |
+|---|---|
+| Unparseable or impossible date (`'hello'`, `'2026-02-30'`, `null`) | invalid value: `isValid()` is `false`, `format()` gives `'Invalid Date'`, `toJSON()` gives `null`, math stays invalid |
+| Unknown zone, unit or locale | `RangeError` |
+| Invalid duration string, rule option or cron expression | `RangeError` with the reason |
+| `all()` on a schedule that never ends, without `limit` | `RangeError` |
+| A schedule that can never match (Feb 30) | queries return nothing instead of running forever |
 
 ```js
-// save: one text column (RFC 5545, readable by other calendar software)
-const text = standup.toString()
-// DTSTART;TZID=Asia/Kolkata:20261207T090000
-// RRULE:FREQ=WEEKLY;UNTIL=20270630T182959Z;BYDAY=MO,WE,FR
-// EXDATE;TZID=Asia/Kolkata:20261225T090000
+import { naal } from 'naaljs'
 
-// or a JSON column
-const json = standup.toJSON() // { freq: 'weekly', dtstart: '2026-12-07T09:00:00+05:30[Asia/Kolkata]', … }
-
-// load
-const again = rrule(text) // or rrule(json)
-
-// cancel one occurrence, or end the series
-const edited = again.with({ exdate: [...(json.exdate ?? []), '2027-01-01 09:00'] })
-const ended = again.with({ until: '2027-03-31' })
+naal('2026-02-30').isValid() // → false
+naal('nope').format()        // → 'Invalid Date'
 ```
 
-To query "what's on between X and Y" across many events in SQL, also keep `series_start` and `series_end`
-columns (`null` for a series that never ends), filter on them, then expand the matching rules with `between()`.
-For reminders and notification jobs, materialise only the next few occurrences
-(`take(n, { as: 'record' })`) into a table and top it up as they pass.
+---
+
+## Coming from Day.js
+
+Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and remove the plugin imports and
+`dayjs.extend(...)` calls: those features are built in. Differences to check:
+
+| | Day.js | naaljs |
+|---|---|---|
+| Impossible dates (`'2026-02-30'`) | roll over to March 2 | invalid |
+| Time zones | `.tz()` with the utc and timezone plugins | `.tz()` built in |
+| Locales | import each locale file | pass any locale name |
+| Relative time | "a few seconds ago" | "10 seconds ago", "now" |
+| Setting the year on Feb 29 | rolls to Mar 1 | stays in Feb (28th) |
+| `weekStart` | from the locale file | from the locale's region, or `naal.config({ weekStart })` |
+| Module format | CommonJS and ESM | ESM (Node 20.19+ can `require()` it) |
+
+---
+
+## Compatibility
+
+- **Node** 20.19 or newer. **Browsers:** current Chrome, Edge, Firefox and Safari.
+- ESM package with TypeScript types. Imports: `naaljs`, `naaljs/recur`, and single-file builds for CDNs at
+  `naaljs/min` and `naaljs/recur/min`.
+- Zero dependencies. Names and localized formats come from the runtime's `Intl`.
 
 ## Development
 
 ```bash
 npm install
-npm test         # node:test, runs the TypeScript sources directly (Node 22.6+)
-npm run build    # dist/ (ESM + .d.ts), dist/naal.min.js and dist/recur.min.js
-npm run test:dist  # build, then run the suite against dist/
+npm test          # runs the TypeScript sources directly, including every README example
+npm run build     # dist/ with .js, .d.ts and minified builds
+npm run test:dist # build, then run the tests against dist/
 ```
 
-## Install & compatibility
-
-```bash
-npm i naaljs
-```
-
-- ESM only, with TypeScript types. Node 20.19+ can also `require()` it.
-- Works in every modern browser. Single-file builds for CDNs: `naaljs/min` (about 10 KB gzipped) and `naaljs/recur/min` (core and recurrence together, about 17 KB).
-- Zone, locale and week data come from the runtime's `Intl`, so results follow the runtime's ICU data.
+MIT licensed.
