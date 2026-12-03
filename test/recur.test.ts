@@ -1,0 +1,339 @@
+import { describe, test } from 'node:test'
+import assert from 'node:assert/strict'
+
+// NAAL_DIST=1 runs the same suite against the compiled package in dist/.
+const mod: typeof import('../src/recur/index.ts') = await import(
+  process.env.NAAL_DIST ? '../dist/recur/index.js' : '../src/recur/index.ts'
+)
+const { rrule, cron, parseRRule } = mod
+
+const NY = 'America/New_York'
+const IST = 'Asia/Kolkata'
+type Sched = { all: (o: object) => unknown[]; between: (a: string, b: string, o: object) => unknown[] }
+const dates = (r: Sched, limit?: number, fmt = 'YYYY-MM-DD') =>
+  r.all({ limit, as: (d: { format(f: string): string }) => d.format(fmt) }) as string[]
+
+describe('RRULE: RFC 5545 examples', () => {
+  const ny = (start: string, rule: string, extra = '') =>
+    rrule(`DTSTART;TZID=America/New_York:${start}\nRRULE:${rule}${extra ? `\n${extra}` : ''}`)
+
+  test('daily, 10 times', () => {
+    const r = ny('19970902T090000', 'FREQ=DAILY;COUNT=10')
+    assert.deepEqual(dates(r), Array.from({ length: 10 }, (_, i) => `1997-09-${String(2 + i).padStart(2, '0')}`))
+  })
+
+  test('every other week on Mon, Wed, Fri until 24 Dec 1997', () => {
+    const r = ny('19970901T090000', 'FREQ=WEEKLY;INTERVAL=2;UNTIL=19971224T000000Z;WKST=SU;BYDAY=MO,WE,FR')
+    const all = dates(r, undefined, 'MM-DD')
+    assert.equal(all.length, 25)
+    assert.deepEqual(all.slice(0, 7), ['09-01', '09-03', '09-05', '09-15', '09-17', '09-19', '09-29'])
+    assert.equal(all.at(-1), '12-22')
+  })
+
+  test('monthly on the first Friday', () => {
+    const r = ny('19970905T090000', 'FREQ=MONTHLY;COUNT=10;BYDAY=1FR')
+    assert.deepEqual(dates(r).slice(0, 5), ['1997-09-05', '1997-10-03', '1997-11-07', '1997-12-05', '1998-01-02'])
+  })
+
+  test('every Friday the 13th, excluding DTSTART', () => {
+    const r = ny('19970902T090000', 'FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=13', 'EXDATE;TZID=America/New_York:19970902T090000')
+    assert.deepEqual(dates(r, 5), ['1998-02-13', '1998-03-13', '1998-11-13', '1999-08-13', '2000-10-13'])
+  })
+
+  test('Monday of ISO week 20', () => {
+    assert.deepEqual(dates(ny('19970512T090000', 'FREQ=YEARLY;BYWEEKNO=20;BYDAY=MO'), 3), ['1997-05-12', '1998-05-11', '1999-05-17'])
+  })
+
+  test('20th Monday of the year', () => {
+    assert.deepEqual(dates(ny('19970519T090000', 'FREQ=YEARLY;BYDAY=20MO'), 3), ['1997-05-19', '1998-05-18', '1999-05-17'])
+  })
+
+  test('US presidential election day', () => {
+    const r = ny('19961105T090000', 'FREQ=YEARLY;INTERVAL=4;BYMONTH=11;BYDAY=TU;BYMONTHDAY=2,3,4,5,6,7,8')
+    assert.deepEqual(dates(r, 3), ['1996-11-05', '2000-11-07', '2004-11-02'])
+  })
+
+  test('third instance of Tue, Wed or Thu, for 3 months', () => {
+    const r = ny('19970904T090000', 'FREQ=MONTHLY;COUNT=3;BYDAY=TU,WE,TH;BYSETPOS=3')
+    assert.deepEqual(dates(r), ['1997-09-04', '1997-10-07', '1997-11-06'])
+  })
+
+  test('second-to-last weekday of the month', () => {
+    const r = ny('19970929T090000', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2')
+    assert.deepEqual(dates(r, 3), ['1997-09-29', '1997-10-30', '1997-11-27'])
+  })
+
+  test('every 3 hours from 9:00 to 17:00 on one day', () => {
+    const r = ny('19970902T090000', 'FREQ=HOURLY;INTERVAL=3;UNTIL=19970902T170000Z')
+    assert.deepEqual(dates(r, undefined, 'HH:mm'), ['09:00', '12:00'])
+  })
+
+  test('invalid dates are skipped, not shifted', () => {
+    const r = rrule({ freq: 'monthly', byMonthDay: 31, dtstart: '2026-01-31 10:00', tz: 'UTC', count: 4 })
+    assert.deepEqual(dates(r), ['2026-01-31', '2026-03-31', '2026-05-31', '2026-07-31'])
+    const leap = rrule({ freq: 'yearly', dtstart: '2024-02-29', tz: 'UTC', count: 3 })
+    assert.deepEqual(dates(leap), ['2024-02-29', '2028-02-29', '2032-02-29'])
+  })
+
+  test('negative month day: last day of every month', () => {
+    const r = rrule({ freq: 'monthly', byMonthDay: -1, dtstart: '2026-01-01', tz: 'UTC', count: 3 })
+    assert.deepEqual(dates(r), ['2026-01-31', '2026-02-28', '2026-03-31'])
+  })
+})
+
+describe('RRULE: time zones', () => {
+  test('keeps the local time across DST; the UTC time moves', () => {
+    const r = rrule({ freq: 'weekly', dtstart: '2026-03-02 09:00', tz: NY, count: 2 })
+    assert.deepEqual(r.all({ as: 'iso' }), ['2026-03-02T14:00:00.000Z', '2026-03-09T13:00:00.000Z'])
+    assert.deepEqual(r.all({ as: 'local' }), ['2026-03-02T09:00:00', '2026-03-09T09:00:00'])
+  })
+
+  test('a time skipped by DST moves forward; the next day is back to normal', () => {
+    const r = rrule({ freq: 'daily', dtstart: '2026-03-07 02:30', tz: NY, count: 3 })
+    assert.deepEqual(dates(r, undefined, 'MM-DD HH:mm Z'), ['03-07 02:30 -05:00', '03-08 03:30 -04:00', '03-09 02:30 -04:00'])
+  })
+
+  test('the same rule in two zones gives different instants', () => {
+    const opts = { freq: 'daily' as const, dtstart: '2026-12-07 09:00', count: 1 }
+    assert.equal(rrule({ ...opts, tz: IST }).all({ as: 'iso' })[0], '2026-12-07T03:30:00.000Z')
+    assert.equal(rrule({ ...opts, tz: 'Asia/Tokyo' }).all({ as: 'iso' })[0], '2026-12-07T00:00:00.000Z')
+  })
+
+  test('hourly rules give one occurrence per wall-clock hour around DST', () => {
+    const r = rrule({ freq: 'hourly', dtstart: '2026-11-01 00:00', tz: NY, count: 4 })
+    assert.deepEqual(dates(r, undefined, 'HH:mm Z'), ['00:00 -04:00', '01:00 -04:00', '02:00 -05:00', '03:00 -05:00'])
+  })
+
+  test('UTC DTSTART means the rule repeats in UTC', () => {
+    const r = rrule('DTSTART:20261207T090000Z\nRRULE:FREQ=DAILY;COUNT=2')
+    assert.equal(r.tz, 'UTC')
+    assert.deepEqual(r.all({ as: 'iso' }), ['2026-12-07T09:00:00.000Z', '2026-12-08T09:00:00.000Z'])
+  })
+})
+
+describe('RRULE: querying', () => {
+  const weekly = rrule({ freq: 'weekly', byDay: ['MO', 'WE'], dtstart: '2026-12-07 09:00', tz: IST })
+
+  test('between is inclusive and reads strings in the rule zone', () => {
+    assert.deepEqual(weekly.between('2026-12-07 09:00', '2026-12-14 09:00', { as: 'local' }), [
+      '2026-12-07T09:00:00', '2026-12-09T09:00:00', '2026-12-14T09:00:00',
+    ])
+    assert.equal(weekly.between('2026-12-07 09:00', '2026-12-14 09:00', { inclusive: false }).length, 1)
+  })
+
+  test('between far in the future matches a full walk (seek is exact)', () => {
+    const rules = [
+      weekly,
+      rrule({ freq: 'monthly', byDay: '-1FR', dtstart: '2020-01-01 18:00', tz: NY }),
+      rrule({ freq: 'daily', interval: 3, dtstart: '2020-01-01 07:15', tz: 'Europe/London' }),
+      rrule({ freq: 'hourly', interval: 5, byHour: [8, 13, 18], dtstart: '2026-01-01 08:00', tz: IST }),
+      rrule({ freq: 'yearly', byMonth: 2, byMonthDay: 29, dtstart: '2024-02-29', tz: 'UTC' }),
+    ]
+    for (const r of rules) {
+      const from = '2031-06-01'
+      const to = '2032-06-30'
+      const fast = r.between(from, to, { as: 'epoch' }) as number[]
+      const lo = (r as unknown as { coerce(x: string): number }).coerce(from)
+      const hi = (r as unknown as { coerce(x: string): number }).coerce(to)
+      const slow = (r.all({ limit: 100000, as: 'epoch' }) as number[]).filter((x) => x >= lo && x <= hi)
+      assert.deepEqual(fast, slow, r.toString())
+    }
+  })
+
+  test('after / before / take / includes', () => {
+    assert.equal(weekly.after('2026-12-07 09:00', { as: 'local' }), '2026-12-09T09:00:00')
+    assert.equal(weekly.after('2026-12-07 09:00', { as: 'local', inclusive: true }), '2026-12-07T09:00:00')
+    assert.equal(weekly.before('2027-03-01 09:00', { as: 'local' }), '2027-02-24T09:00:00')
+    assert.equal(weekly.before('2026-12-07 09:00'), null)
+    assert.deepEqual(weekly.take(2, { from: '2026-12-10', as: 'local' }), ['2026-12-14T09:00:00', '2026-12-16T09:00:00'])
+    assert.ok(weekly.includes('2026-12-16 09:00'))
+    assert.ok(!weekly.includes('2026-12-16 09:01'))
+  })
+
+  test('before finds sparse occurrences far back', () => {
+    const leap = rrule({ freq: 'yearly', dtstart: '2024-02-29', tz: 'UTC' })
+    assert.equal(leap.before('2031-01-01', { as: 'local' }), '2028-02-29T00:00:00')
+  })
+
+  test('infinite rules require a limit for all()', () => {
+    assert.throws(() => weekly.all(), RangeError)
+    assert.equal(weekly.all({ limit: 3 }).length, 3)
+  })
+
+  test('RDATE adds and EXDATE removes; COUNT counts the rule before EXDATE', () => {
+    const r = rrule({
+      freq: 'daily', dtstart: '2026-12-01 10:00', tz: 'UTC', count: 3,
+      exdate: ['2026-12-02 10:00'], rdate: ['2026-12-25 10:00'],
+    })
+    assert.deepEqual(dates(r), ['2026-12-01', '2026-12-03', '2026-12-25'])
+  })
+
+  test('instances: calendar view with durations, including ones already running', () => {
+    const r = rrule({ freq: 'daily', dtstart: '2026-12-01 23:00', tz: 'UTC' })
+    const view = r.instances('2026-12-03', '2026-12-05', { duration: { hours: 2 }, as: 'local' })
+    assert.deepEqual(view, [
+      { start: '2026-12-02T23:00:00', end: '2026-12-03T01:00:00' },
+      { start: '2026-12-03T23:00:00', end: '2026-12-04T01:00:00' },
+      { start: '2026-12-04T23:00:00', end: '2026-12-05T01:00:00' },
+    ])
+  })
+
+  test('iterator yields Naal objects lazily', () => {
+    let n = 0
+    for (const d of weekly) {
+      assert.equal(d.timezone(), IST)
+      if (++n === 5) break
+    }
+    assert.equal(n, 5)
+  })
+})
+
+describe('RRULE: all-day events', () => {
+  const bday = rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz: IST, exdate: ['2027-12-25'] })
+
+  test('dates come out as plain days', () => {
+    assert.deepEqual(bday.all({ limit: 2, as: 'local' }), ['2026-12-25', '2028-12-25'])
+    assert.deepEqual(bday.all({ limit: 1, as: 'record' })[0], {
+      utc: '2026-12-24T18:30:00.000Z', local: '2026-12-25', tz: IST, epoch: Date.UTC(2026, 11, 24, 18, 30), allDay: true,
+    })
+  })
+
+  test('serialises with VALUE=DATE', () => {
+    assert.equal(bday.toString(), 'DTSTART;VALUE=DATE:20261225\nRRULE:FREQ=YEARLY\nEXDATE;VALUE=DATE:20271225')
+  })
+})
+
+describe('RRULE: storing and loading', () => {
+  const r = rrule({
+    freq: 'weekly', interval: 2, byDay: ['MO', 'WE'], dtstart: '2026-12-07 09:00', tz: IST,
+    until: '2027-03-31', exdate: ['2026-12-09 09:00'],
+  })
+
+  test('toString is RFC 5545', () => {
+    assert.equal(
+      r.toString(),
+      'DTSTART;TZID=Asia/Kolkata:20261207T090000\nRRULE:FREQ=WEEKLY;INTERVAL=2;UNTIL=20270331T182959Z;BYDAY=MO,WE\nEXDATE;TZID=Asia/Kolkata:20261209T090000',
+    )
+  })
+
+  test('string and JSON round trips give identical occurrences', () => {
+    const want = r.all({ as: 'epoch' })
+    assert.deepEqual(rrule(r.toString()).all({ as: 'epoch' }), want)
+    assert.deepEqual(rrule(JSON.parse(JSON.stringify(r.toJSON()))).all({ as: 'epoch' }), want)
+  })
+
+  test('bare RRULE line with dtstart supplied separately', () => {
+    const x = rrule('RRULE:FREQ=DAILY;COUNT=2', { dtstart: '2026-12-07 08:00', tz: IST })
+    assert.deepEqual(x.all({ as: 'local' }), ['2026-12-07T08:00:00', '2026-12-08T08:00:00'])
+    assert.equal(parseRRule('FREQ=MONTHLY;BYDAY=-1FR', { dtstart: '2026-01-01' }).freq, 'monthly')
+  })
+
+  test('folded lines and escaped newlines parse', () => {
+    const folded = 'DTSTART;TZID=Asia/Kolkata:20261207T090000\r\nRRULE:FREQ=DAILY;\r\n COUNT=2'
+    assert.equal(rrule(folded).all().length, 2)
+    assert.equal(rrule('DTSTART:20261207T090000Z\\nRRULE:FREQ=DAILY;COUNT=2').all().length, 2)
+  })
+
+  test('with() edits a rule immutably', () => {
+    const cancelled = r.with({ exdate: ['2026-12-07 09:00'] })
+    assert.equal(cancelled.all({ limit: 1, as: 'local' })[0], '2026-12-09T09:00:00')
+    assert.equal(r.all({ limit: 1, as: 'local' })[0], '2026-12-07T09:00:00')
+  })
+
+  test('bad input fails loudly', () => {
+    assert.throws(() => rrule({ freq: 'fortnightly' as 'weekly', dtstart: '2026-01-01' }), RangeError)
+    assert.throws(() => rrule({ freq: 'monthly', byMonthDay: 0, dtstart: '2026-01-01' }), RangeError)
+    assert.throws(() => rrule({ freq: 'weekly', byDay: 'XX' as 'MO', dtstart: '2026-01-01' }), RangeError)
+    assert.throws(() => rrule('RRULE:FREQ=DAILY'), /DTSTART/)
+    assert.throws(() => rrule({ freq: 'daily', dtstart: '2026-01-01', tz: 'Mars/Base' }), RangeError)
+  })
+
+  test('toText', () => {
+    assert.equal(r.toText(), 'every 2 weeks on Monday and Wednesday at 9:00 AM until March 31, 2027')
+    assert.equal(
+      rrule({ freq: 'monthly', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], bySetPos: -1, dtstart: '2026-12-01 18:00', tz: IST, count: 6 }).toText(),
+      'every month on the last weekday at 6:00 PM, 6 times',
+    )
+    assert.equal(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz: 'UTC' }).toText(), 'every year on December 25')
+    assert.equal(rrule({ freq: 'daily', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], dtstart: '2026-12-01 09:30', tz: 'UTC' }).toText(), 'every weekday at 9:30 AM')
+  })
+})
+
+describe('output formats', () => {
+  const r = rrule({ freq: 'daily', dtstart: '2026-12-07 09:00', tz: IST, count: 1 })
+  test('every format', () => {
+    assert.equal(r.all({ as: 'iso' })[0], '2026-12-07T03:30:00.000Z')
+    assert.equal(r.all({ as: 'zoned' })[0], '2026-12-07T09:00:00+05:30[Asia/Kolkata]')
+    assert.equal(r.all({ as: 'local' })[0], '2026-12-07T09:00:00')
+    assert.equal(r.all({ as: 'epoch' })[0], Date.UTC(2026, 11, 7, 3, 30))
+    assert.equal(r.all({ as: 'unix' })[0], Date.UTC(2026, 11, 7, 3, 30) / 1000)
+    assert.ok(r.all({ as: 'date' })[0] instanceof Date)
+    assert.equal(r.all()[0].format('dddd HH:mm'), 'Monday 09:00')
+    assert.equal(r.all({ as: (d) => d.format('[custom] LL') })[0], 'custom December 7, 2026')
+  })
+})
+
+describe('cron', () => {
+  const take = (expr: string, from: string, n = 3, tz = 'UTC', fmt = 'YYYY-MM-DD HH:mm:ss') =>
+    cron(expr, { tz }).take(n, { from, as: (d) => d.format(fmt) })
+
+  test('weekdays at 9 in Kolkata', () => {
+    assert.deepEqual(cron('0 9 * * MON-FRI', { tz: IST }).take(3, { from: '2026-12-04 10:00', as: 'iso' }), [
+      '2026-12-07T03:30:00.000Z', '2026-12-08T03:30:00.000Z', '2026-12-09T03:30:00.000Z',
+    ])
+  })
+
+  test('steps, lists, ranges, names, 7 = Sunday', () => {
+    assert.deepEqual(take('*/15 9-10 * * *', '2026-12-07 09:50'), ['2026-12-07 10:00:00', '2026-12-07 10:15:00', '2026-12-07 10:30:00'])
+    assert.deepEqual(take('0 0 1 JAN,JUL *', '2026-02-01'), ['2026-07-01 00:00:00', '2027-01-01 00:00:00', '2027-07-01 00:00:00'])
+    assert.deepEqual(take('0 12 * * 7', '2026-12-01', 1, 'UTC', 'ddd'), ['Sun'])
+    assert.deepEqual(take('0 12 * * FRI-MON', '2026-12-01', 4, 'UTC', 'ddd'), ['Fri', 'Sat', 'Sun', 'Mon'])
+  })
+
+  test('seconds field and macros', () => {
+    assert.deepEqual(take('*/20 * * * * *', '2026-12-07 10:00:05'), ['2026-12-07 10:00:20', '2026-12-07 10:00:40', '2026-12-07 10:01:00'])
+    assert.deepEqual(take('@daily', '2026-12-07 10:00', 1), ['2026-12-08 00:00:00'])
+    assert.deepEqual(take('@hourly', '2026-12-07 10:00', 1), ['2026-12-07 11:00:00'])
+  })
+
+  test('Quartz extras: L, L-2, 15W, LW, 5L, 5#3', () => {
+    assert.deepEqual(take('0 0 L * *', '2026-01-15', 2, 'UTC', 'MM-DD'), ['01-31', '02-28'])
+    assert.deepEqual(take('0 0 L-2 * *', '2026-02-01', 1, 'UTC', 'MM-DD'), ['02-26'])
+    assert.deepEqual(take('0 0 15W * *', '2026-08-01', 1, 'UTC', 'ddd MM-DD'), ['Fri 08-14']) // 15 Aug 2026 is a Saturday
+    assert.deepEqual(take('0 0 LW * *', '2026-05-01', 1, 'UTC', 'ddd MM-DD'), ['Fri 05-29'])
+    assert.deepEqual(take('0 0 * * 5L', '2026-12-01', 1, 'UTC', 'MM-DD'), ['12-25'])
+    assert.deepEqual(take('0 10 * * FRI#3', '2026-12-01', 2, 'UTC', 'YYYY-MM-DD'), ['2026-12-18', '2027-01-15'])
+  })
+
+  test('day-of-month OR day-of-week when both are set; AND when one is *', () => {
+    assert.deepEqual(take('0 0 13 * FRI', '2026-02-01', 3, 'UTC', 'MM-DD ddd'), ['02-06 Fri', '02-13 Fri', '02-20 Fri'])
+    assert.deepEqual(take('0 0 */10 * MON', '2026-12-01', 1, 'UTC', 'MM-DD ddd'), ['12-21 Mon'])
+  })
+
+  test('DST: skipped time runs shifted, repeated time runs once', () => {
+    assert.deepEqual(take('30 2 * * *', '2026-03-07', 3, NY, 'MM-DD HH:mm Z'), ['03-07 02:30 -05:00', '03-08 03:30 -04:00', '03-09 02:30 -04:00'])
+    assert.deepEqual(take('30 1 * * *', '2026-10-31', 3, NY, 'MM-DD HH:mm Z'), ['10-31 01:30 -04:00', '11-01 01:30 -04:00', '11-02 01:30 -05:00'])
+  })
+
+  test('start, end, between, before, all', () => {
+    const c = cron('0 9 * * *', { tz: IST, start: '2026-12-01', end: '2026-12-03 23:59' })
+    assert.deepEqual(c.all({ as: 'local' }), ['2026-12-01T09:00:00', '2026-12-02T09:00:00', '2026-12-03T09:00:00'])
+    assert.equal(c.between('2026-12-02', '2026-12-31').length, 2)
+    assert.equal(cron('0 9 * * *', { tz: IST }).before('2026-12-07 08:00', { as: 'local' }), '2026-12-06T09:00:00')
+    assert.throws(() => cron('0 9 * * *').all(), RangeError)
+  })
+
+  test('impossible schedules end instead of hanging', () => {
+    assert.deepEqual(take('0 0 30 2 *', '2026-01-01'), [])
+  })
+
+  test('invalid expressions throw', () => {
+    for (const bad of ['', '* * * *', '60 * * * *', '* 24 * * *', '* * 0 * *', '* * * 13 *', '* * * * 8', '*/0 * * * *', '* * * * FOO']) {
+      assert.throws(() => cron(bad), RangeError, bad)
+    }
+  })
+
+  test('serialises', () => {
+    assert.deepEqual(JSON.parse(JSON.stringify(cron('0 9 * * 1-5', { tz: IST }))), { expression: '0 9 * * 1-5', tz: IST })
+  })
+})
