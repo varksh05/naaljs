@@ -22,6 +22,14 @@
     "calendar"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/varksh05/naaljs.git"
+  },
+  "homepage": "https://github.com/varksh05/naaljs#readme",
+  "bugs": {
+    "url": "https://github.com/varksh05/naaljs/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
