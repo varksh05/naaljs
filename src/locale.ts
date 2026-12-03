@@ -104,3 +104,67 @@ export function ordinal(n: number, locale: string): string {
   }
   return `${n}${EN_SUFFIX[pr.select(n)] ?? 'th'}`
 }
+
+/** Anything with Day.js-style `month()` / `day()` getters: a naal value, or a Day.js one. */
+export interface MonthOf {
+  month(): number
+}
+export interface WeekdayOf {
+  day(): number
+}
+
+/**
+ * The public, Day.js-compatible view of a locale. Lists come back as fresh arrays, so callers cannot
+ * change the shared cache; pass a date to get the single name for that date instead.
+ */
+export interface NaalLocaleData {
+  /** The canonical locale name, e.g. "en-GB". */
+  readonly name: string
+  /** 0 = Sunday … 6 = Saturday. */
+  firstDayOfWeek(): number
+  months(): string[]
+  months(date: MonthOf): string
+  monthsShort(): string[]
+  monthsShort(date: MonthOf): string
+  weekdays(): string[]
+  weekdays(date: WeekdayOf): string
+  weekdaysShort(): string[]
+  weekdaysShort(date: WeekdayOf): string
+  weekdaysMin(): string[]
+  weekdaysMin(date: WeekdayOf): string
+  /** The AM/PM marker for an hour (0-23), as Day.js's `meridiem(hour, minute, isLowercase)`. */
+  meridiem(hour: number, minute?: number, isLowercase?: boolean): string
+  /** "1st", "2nd" in English; "1." elsewhere. */
+  ordinal(n: number): string
+  /** Week rules: first day, the minimum days in week 1, and the weekend days. */
+  week(): WeekInfo
+}
+
+const publicCache = new Map<string, NaalLocaleData>()
+
+export function publicLocaleData(locale: string): NaalLocaleData {
+  let out = publicCache.get(locale)
+  if (out) return out
+  const d = localeData(locale)
+  const pick = <T>(list: string[], at: (x: T) => number) => (x?: T) =>
+    (x === undefined ? list.slice() : list[at(x)]) as never
+  const byMonth = (x: MonthOf) => x.month()
+  const byDay = (x: WeekdayOf) => x.day()
+  out = Object.freeze({
+    name: locale,
+    firstDayOfWeek: () => d.week.firstDay,
+    months: pick(d.months, byMonth),
+    monthsShort: pick(d.monthsShort, byMonth),
+    weekdays: pick(d.weekdays, byDay),
+    weekdaysShort: pick(d.weekdaysShort, byDay),
+    weekdaysMin: pick(d.weekdaysMin, byDay),
+    meridiem: (hour: number, _minute?: number, isLowercase?: boolean) => {
+      const m = d.meridiem[hour < 12 ? 0 : 1]
+      return isLowercase ? m.toLocaleLowerCase(locale) : m
+    },
+    ordinal: (n: number) => ordinal(n, locale),
+    week: () => ({ ...d.week, weekend: d.week.weekend.slice() }),
+  })
+  publicCache.set(locale, out)
+  return out
+}

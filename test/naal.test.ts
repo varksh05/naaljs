@@ -383,3 +383,73 @@ describe('config & plugins', () => {
     assert.equal(`${d}`, 'Fri, 04 Dec 2026 00:00:00 GMT')
   })
 })
+
+describe('localeData (Day.js-compatible)', () => {
+  test('global: lists, firstDayOfWeek, single names for a date', () => {
+    const ld = naal.localeData()
+    assert.equal(ld.name, 'en')
+    assert.equal(ld.firstDayOfWeek(), 0)
+    assert.equal(ld.months().length, 12)
+    assert.equal(ld.months()[0], 'January')
+    assert.deepEqual(ld.weekdaysMin(), ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
+    const d = naal.utc('2026-12-04') // a Friday
+    assert.equal(ld.months(d), 'December')
+    assert.equal(ld.monthsShort(d), 'Dec')
+    assert.equal(ld.weekdays(d), 'Friday')
+    assert.equal(ld.weekdaysShort(d), 'Fri')
+    assert.equal(ld.weekdaysMin(d), 'Fr')
+  })
+
+  test('follows the default locale and accepts a locale argument', () => {
+    naal.locale('de')
+    try {
+      assert.equal(naal.localeData().months()[2], 'März')
+      assert.equal(naal.localeData().firstDayOfWeek(), 1)
+    } finally {
+      naal.locale('en')
+    }
+    assert.equal(naal.localeData('en-GB').firstDayOfWeek(), 1)
+    assert.equal(naal.localeData('ar-SA').firstDayOfWeek(), 0)
+  })
+
+  test('instance localeData uses the value\'s own locale', () => {
+    const d = naal.utc('2026-12-04').locale('fr')
+    const ld = d.localeData()
+    assert.equal(ld.name, 'fr')
+    assert.equal(ld.firstDayOfWeek(), 1)
+    assert.equal(ld.months(d), 'décembre')
+    assert.equal(ld.weekdays(d), 'vendredi')
+    assert.equal(naal.utc('2026-12-04').localeData().name, 'en')
+  })
+
+  test('a date in another zone names its own wall-clock month and day', () => {
+    const d = naal('2026-12-31T20:00:00Z').tz('Asia/Tokyo') // already Jan 1 in Tokyo
+    assert.equal(d.localeData().months(d), 'January')
+    assert.equal(d.localeData().weekdays(d), 'Friday')
+  })
+
+  test('returned lists are copies, so callers cannot corrupt the cache', () => {
+    const list = naal.localeData().months()
+    list[0] = 'changed'
+    assert.equal(naal.localeData().months()[0], 'January')
+    assert.equal(naal.utc('2026-01-05').format('MMMM'), 'January')
+    const weekend = naal.localeData().week().weekend
+    naal.localeData().week().weekend.push(3)
+    assert.deepEqual(naal.localeData().week().weekend, weekend)
+    assert.equal(weekend.length, 2)
+  })
+
+  test('meridiem, ordinal and week rules', () => {
+    const ld = naal.localeData()
+    assert.equal(ld.meridiem(9), 'AM')
+    assert.equal(ld.meridiem(15, 0, true), 'pm')
+    assert.equal(ld.ordinal(2), '2nd')
+    assert.deepEqual(naal.localeData('ar-SA').week(), { firstDay: 0, minimalDays: 1, weekend: [5, 6] })
+  })
+
+  test('works with Day.js-shaped objects', () => {
+    const fake = { month: () => 4, day: () => 1 }
+    assert.equal(naal.localeData().months(fake), 'May')
+    assert.equal(naal.localeData().weekdays(fake), 'Monday')
+  })
+})

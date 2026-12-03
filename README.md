@@ -171,6 +171,24 @@ naal.locale('fr') // set the default for new values
 naal.locale('en')
 ```
 
+Month and weekday names, as in Day.js's `localeData`. Call a list method with no argument for every name,
+or pass a date for that date's name:
+
+```js
+import { naal } from 'naaljs'
+
+const ld = naal.localeData()          // the default locale; or naal.localeData('de')
+ld.firstDayOfWeek()                   // → 0
+ld.months().slice(0, 3)               // → ['January', 'February', 'March']
+ld.weekdaysMin()                      // → ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+
+const d = naal.utc('2026-12-04').locale('fr')
+d.localeData().firstDayOfWeek()       // → 1
+d.localeData().months(d)              // → 'décembre'
+d.localeData().weekdaysShort(d)       // → 'ven'
+naal.localeData('ar-SA').week()       // → { firstDay: 0, minimalDays: 1, weekend: [5, 6] }
+```
+
 ### Parse a custom format
 
 ```js
@@ -577,7 +595,7 @@ Date strings without an offset are read in the schedule's zone.
 |---|---|
 | `naal.config({ locale, zone, weekStart, normalizeSpaces })` | defaults for new values |
 | `naal.locale('ta')` | set the default locale |
-| `naal.localeData('ta')` | month and weekday names, week rules |
+| `naal.localeData('ta')`, `d.localeData()` | `months()` `monthsShort()` `weekdays()` `weekdaysShort()` `weekdaysMin()` (pass a date for one name), `firstDayOfWeek()`, `meridiem(h)`, `ordinal(n)`, `week()` |
 | `naal.environment()` | runtime data versions and features |
 | `naal.extend(plugin)` | Day.js-style plugin: `(option, NaalClass, naal) => void` |
 | `naal.isNaal(x)` `naal.isDuration(x)` | type checks |

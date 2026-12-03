@@ -2,7 +2,7 @@ import { daysInMonth, dayOfYear, isLeapYear, weekOfYear, weeksInYear } from './c
 import { Duration, type DurationInput, duration, isDuration } from './duration.ts'
 import { formatDate } from './format.ts'
 import { clean, intlSettings } from './intl.ts'
-import { canonicalLocale, localeData } from './locale.ts'
+import { canonicalLocale, localeData, publicLocaleData, type NaalLocaleData } from './locale.ts'
 import { parseFormat, parseString, type Parsed } from './parse.ts'
 import { formatRelative, pickUnit, type RelativeTimeOptions } from './relative.ts'
 import { FIXED_MS, MS_DAY, MS_WEEK, normalizeUnit, type Unit, type UnitInput } from './units.ts'
@@ -495,6 +495,11 @@ export class Naal {
 
   // -- locale ----------------------------------------------------------------
 
+  /** Month and weekday names and week rules for this value's locale. Day.js-compatible. */
+  localeData(): NaalLocaleData {
+    return publicLocaleData(this.#locale)
+  }
+
   locale(): string
   locale(locale: string): Naal
   locale(locale?: string): string | Naal {
@@ -971,9 +976,9 @@ export const naal = Object.assign(create, {
     return config.locale
   },
 
-  /** Locale names and week rules, straight from Intl. */
-  localeData(locale?: string) {
-    return localeData(locale ? canonicalLocale(locale) : config.locale)
+  /** Month and weekday names and week rules for a locale (the default locale if omitted). Day.js-compatible. */
+  localeData(locale?: string): NaalLocaleData {
+    return publicLocaleData(locale ? canonicalLocale(locale) : config.locale)
   },
 
   /**

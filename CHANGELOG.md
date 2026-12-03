@@ -14,6 +14,9 @@ First release.
 - ISO and locale week numbers, quarters, day of year, `round`, `clamp`, `durationTo`.
 - RFC 9557 strings (`…+05:30[Asia/Kolkata]`) and Temporal interop.
 - Day.js-style plugins via `naal.extend`.
+- Day.js-compatible `localeData`: `naal.localeData(locale?)` and `d.localeData()` with `months()`,
+  `monthsShort()`, `weekdays()`, `weekdaysShort()`, `weekdaysMin()` (pass a date for that date's name),
+  `firstDayOfWeek()`, `meridiem()`, `ordinal()` and `week()`.
 - `naaljs/recur`: RFC 5545 recurrence rules (RRULE, RDATE, EXDATE, all-day events) and cron schedules
   (5/6 fields, Quartz `L`/`W`/`#`), evaluated in any IANA zone with DST-safe wall-clock times. Query with
   `between`, `after`, `before`, `take`, `instances` (start/end for calendar views), and choose the output
