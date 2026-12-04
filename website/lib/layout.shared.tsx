@@ -7,9 +7,10 @@ import { appName } from './shared';
 
 export function Logo() {
   return (
-    <span className="flex items-center gap-2 font-semibold">
+    <span className="flex items-center">
       <LogoMark size={26} />
-      {appName}
+      {/* the mark alone is shown; screen readers still hear the name */}
+      <span className="sr-only">{appName}</span>
     </span>
   );
 }
