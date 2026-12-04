@@ -7,23 +7,14 @@ import { author, repoUrl } from '@/lib/shared';
 import { GithubStars } from '@/components/github-stars';
 
 const heroCode = `import { neram } from 'neramjs'
-import { rrule } from 'neramjs/recur'
 
 const d = neram('2026-12-04T09:00:00Z')
+
 d.tz('Asia/Kolkata').format('LLLL')
 // → 'Friday, December 4, 2026 at 2:30 PM'
 
-neram.tz('2026-12-04 18:30', 'Asia/Kolkata')
-  .toISOString()
-// → '2026-12-04T13:00:00.000Z'
-
-rrule({
-  freq: 'weekly',
-  byDay: ['MO', 'WE', 'FR'],
-  dtstart: '2026-12-07 09:00',
-  tz: 'Asia/Kolkata',
-}).take(2, { from: '2026-12-01', as: 'local' })
-// → ['2026-12-07T09:00:00', '2026-12-09T09:00:00']`;
+d.add(1, 'month').format('YYYY-MM-DD')
+// → '2027-01-04'`;
 
 const features = [
   {
