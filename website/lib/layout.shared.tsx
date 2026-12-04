@@ -2,7 +2,8 @@ import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BookOpen01Icon, PlayCircleIcon } from '@hugeicons/core-free-icons';
 import { LogoMark } from '@/components/logo-mark';
-import { appName, repoUrl } from './shared';
+import { GithubStars } from '@/components/github-stars';
+import { appName } from './shared';
 
 export function Logo() {
   return (
@@ -21,7 +22,8 @@ export function baseOptions(): BaseLayoutProps {
     links: [
       { text: 'Docs', url: '/docs', active: 'nested-url', icon: <HugeiconsIcon icon={BookOpen01Icon} /> },
       { text: 'Playground', url: '/playground', icon: <HugeiconsIcon icon={PlayCircleIcon} /> },
+      // GitHub link with the star count: in the navbar on the home page, in the sidebar in the docs
+      { type: 'custom', secondary: true, children: <GithubStars /> },
     ],
-    githubUrl: repoUrl,
   };
 }

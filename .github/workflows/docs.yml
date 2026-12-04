@@ -39,6 +39,8 @@ jobs:
           # GitHub Pages serves project sites under /<repo>
           NEXT_PUBLIC_BASE_PATH: /neramjs
           NEXT_PUBLIC_SITE_URL: https://varksh05.github.io/neramjs
+          # read-only token so the GitHub star count isn't hit by the shared-IP API rate limit
+          GITHUB_TOKEN: ${{ github.token }}
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:

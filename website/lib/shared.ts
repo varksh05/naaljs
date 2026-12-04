@@ -17,6 +17,15 @@ export const gitConfig = {
 
 export const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
 
+/** The author, as shown on the home page. Public GitHub profile details only. */
+export const author = {
+  name: 'Valliyappan',
+  github: 'varksh05',
+  githubUrl: 'https://github.com/varksh05',
+  avatarUrl: 'https://avatars.githubusercontent.com/u/38680847?v=4',
+  website: 'https://varksh05.github.io',
+};
+
 const getImageUrl = createGetUrl(docsImageRoute);
 
 export function getPageImageUrl(page: { slugs: string[]; locale?: string }) {
