@@ -13,6 +13,8 @@ import {
   normalizeZone,
   offsetAt,
   wallFromEpoch,
+  checkDisambiguation,
+  type Disambiguation,
   wallToEpoch,
   wallToUtcMs,
   type Wall,
@@ -55,7 +57,15 @@ export interface ParseOptions {
   utc?: boolean
   /** Override the locale's first day of the week (0 = Sunday … 6 = Saturday). */
   weekStart?: number
+  /**
+   * A wall time that a daylight-saving change repeats or skips: 'compatible' (default, as in Temporal),
+   * 'earlier', 'later', or 'reject' for an invalid date.
+   */
+  disambiguation?: Disambiguation
 }
+
+/** Options for neram.tz(input, zone, options). */
+export type TzOptions = Pick<ParseOptions, 'format' | 'strict' | 'locale' | 'disambiguation'>
 
 export interface NeramConfig {
   locale: string
@@ -813,12 +823,17 @@ function monthDiff(a: Neram, b: Neram): number {
 // Factory
 // ---------------------------------------------------------------------------
 
-function resolve(parsed: Parsed, zone: string, zoneGiven: boolean): { ms: number; zone: string } {
+function resolve(
+  parsed: Parsed,
+  zone: string,
+  zoneGiven: boolean,
+  disambiguation: Disambiguation,
+): { ms: number; zone: string } {
   if (parsed.kind === 'epoch') return { ms: parsed.ms, zone }
   let z = zone
   if (parsed.zone && !zoneGiven) z = normalizeZone(parsed.zone)
   if (parsed.offset !== undefined) return { ms: wallToUtcMs(parsed.wall) - parsed.offset * 60000, zone: z }
-  return { ms: wallToEpoch(parsed.wall, z), zone: z }
+  return { ms: wallToEpoch(parsed.wall, z, disambiguation), zone: z }
 }
 
 function isEpochLike(x: unknown): x is EpochLike {
@@ -853,6 +868,7 @@ function create(
   const zoneGiven = opts.utc === true || opts.zone !== undefined
   let zone = normalizeZone(opts.utc ? 'UTC' : (opts.zone ?? config.zone))
   const ws = opts.weekStart
+  const dis = checkDisambiguation(opts.disambiguation)
 
   if (input instanceof Neram) {
     let r = input
@@ -870,11 +886,11 @@ function create(
   else if (typeof input === 'string') {
     const formats = opts.format === undefined ? undefined : Array.isArray(opts.format) ? opts.format : [opts.format]
     if (!formats) {
-      ;({ ms, zone } = resolve(parseString(input), zone, zoneGiven))
+      ;({ ms, zone } = resolve(parseString(input), zone, zoneGiven, dis))
     } else {
       ms = NaN
       for (const f of formats) {
-        const r = resolve(parseFormat(input, f, locale), zone, zoneGiven)
+        const r = resolve(parseFormat(input, f, locale), zone, zoneGiven, dis)
         if (Number.isNaN(r.ms)) continue
         if (opts.strict && new Neram(r.ms, r.zone, locale, ws).format(f) !== input.trim()) continue
         ;({ ms, zone } = r)
@@ -884,7 +900,7 @@ function create(
   } else if (Array.isArray(input)) {
     const [y = new Date().getFullYear(), M = 0, D = 1, h = 0, m = 0, s = 0, mss = 0] = input
     const w = { y, M, D, h, m, s, ms: mss }
-    ms = input.length >= 1 && input.length <= 7 && isValidWall(w) ? wallToEpoch(w, zone) : NaN
+    ms = input.length >= 1 && input.length <= 7 && isValidWall(w) ? wallToEpoch(w, zone, dis) : NaN
   } else if (isEpochLike(input)) {
     ms = input.epochMilliseconds
     if (input.timeZoneId && !zoneGiven) zone = normalizeZone(input.timeZoneId)
@@ -899,7 +915,7 @@ function create(
       s: o.second ?? 0,
       ms: o.millisecond ?? 0,
     }
-    ms = w && isValidWall(w) ? wallToEpoch(w, zone) : NaN
+    ms = w && isValidWall(w) ? wallToEpoch(w, zone, dis) : NaN
   } else {
     ms = NaN
   }
@@ -973,9 +989,13 @@ export const neram = Object.assign(create, {
     return create(input, { format, strict, utc: true })
   },
 
-  /** Parse a wall time in a zone, or convert an instant to it: neram.tz('2026-03-08 02:30', 'America/New_York') */
-  tz(input: NeramInput, zone: string, format?: string | string[]): Neram {
-    return create(input, { format, zone })
+  /**
+   * Parse a wall time in a zone, or convert an instant to it: neram.tz('2026-03-08 02:30', 'America/New_York').
+   * The third argument is a format, or options: { format, strict, disambiguation }.
+   */
+  tz(input: NeramInput, zone: string, formatOrOpts?: string | string[] | TzOptions): Neram {
+    const opts = typeof formatOrOpts === 'string' || Array.isArray(formatOrOpts) ? { format: formatOrOpts } : formatOrOpts
+    return create(input, { ...opts, zone })
   },
 
   /** From seconds since the epoch. */

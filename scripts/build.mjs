@@ -78,6 +78,8 @@ declare namespace neram {
   export type NeramEnvironment = M.NeramEnvironment
   export type NeramInput = M.NeramInput
   export type ParseOptions = M.ParseOptions
+  export type TzOptions = M.TzOptions
+  export type Disambiguation = M.Disambiguation
   export type Plugin = M.Plugin
   export type DurationInput = M.DurationInput
   export type DurationObject = M.DurationObject

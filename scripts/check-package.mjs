@@ -124,13 +124,16 @@ const next: Neram | null = r.after('2026-12-01')
 const c: Cron = cron('0 9 * * *', { tz: 'UTC' })
 const rec = c.take(1, { from: '2026-12-01', as: 'record' })[0]
 const tzName: string = rec.tz
+const strictBooking: Neram = neram.tz('2026-03-08 02:30', 'America/New_York', { disambiguation: 'reject' })
+// @ts-expect-error not a disambiguation
+neram.tz('2026-03-08 02:30', 'America/New_York', { disambiguation: 'nearest' })
 // @ts-expect-error months are numbers
 neram().month('December')
 // @ts-expect-error unknown unit
 neram().add(1, 'fortnight')
 // @ts-expect-error freq is required
 rrule({ dtstart: '2026-01-01' })
-export { iso, n, dur, months, one, json, isoList, epochs, next, tzName }
+export { iso, n, dur, months, one, json, isoList, epochs, next, tzName, strictBooking }
 `,
   )
   for (const [module, resolution] of [['nodenext', 'nodenext'], ['esnext', 'bundler'], ['node16', 'node16']]) {
@@ -146,12 +149,14 @@ const input: neram.NeramInput = '2026-12-04'
 const n: number = d.diff(input, 'day')
 const same: typeof neram = neram.neram
 const dur: neram.Duration = neram.duration({ hours: 1 })
+const mode: neram.Disambiguation = 'later'
+const later: neram.Neram = neram.tz('2026-11-01 01:30', 'America/New_York', { disambiguation: mode })
 const r: recur.RRule = recur.rrule({ freq: 'weekly', byDay: ['MO'], dtstart: '2026-12-07 09:00', tz: 'UTC' })
 const iso: string[] = r.take(2, { from: '2026-12-01', as: 'iso' })
 const opts: recur.RRuleJSON = r.toJSON()
 // @ts-expect-error unknown unit
 neram().add(1, 'fortnight')
-export { n, same, dur, iso, opts }
+export { n, same, dur, iso, opts, later }
 `,
   )
   for (const [module, resolution] of [['nodenext', 'nodenext'], ['node16', 'node16']]) {

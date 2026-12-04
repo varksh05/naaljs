@@ -206,15 +206,36 @@ export function offsetAt(ms: number, zone: string): number {
 }
 
 /**
- * Convert a wall-clock time in `zone` to an instant.
- * Disambiguation follows Temporal's "compatible" rule:
- *   - repeated hour (DST ends)   → the earlier instant
- *   - skipped hour (DST starts)  → shifted forward by the gap length
+ * What to do with a wall-clock time that happens twice (clocks go back) or never (clocks go forward),
+ * as in Temporal:
+ *   - 'compatible' (default): repeated → the earlier instant; skipped → moved forward by the gap
+ *   - 'earlier': the earlier instant; a skipped time moves back by the gap
+ *   - 'later':   the later instant; a skipped time moves forward by the gap
+ *   - 'reject':  an invalid date for a repeated or skipped time
  */
-export function wallToEpoch(w: Wall, zone: string): number {
-  // The Date constructor resolves skipped and repeated local times the same way (ECMAScript spec);
+export type Disambiguation = 'compatible' | 'earlier' | 'later' | 'reject'
+
+const DISAMBIGUATIONS = new Set<string>(['compatible', 'earlier', 'later', 'reject'])
+
+/** Throws RangeError for anything that isn't a Disambiguation. */
+export function checkDisambiguation(d: unknown): Disambiguation {
+  if (d === undefined) return 'compatible'
+  if (typeof d !== 'string' || !DISAMBIGUATIONS.has(d)) {
+    throw new RangeError(`neram: disambiguation must be 'compatible', 'earlier', 'later' or 'reject', got ${String(d)}`)
+  }
+  return d as Disambiguation
+}
+
+/**
+ * Convert a wall-clock time in `zone` to an instant. A time that is repeated or skipped by a
+ * daylight-saving change is resolved by `disambiguation` (default 'compatible', as in Temporal).
+ */
+export function wallToEpoch(w: Wall, zone: string, disambiguation: Disambiguation = 'compatible'): number {
+  // The Date constructor resolves skipped and repeated local times the 'compatible' way (ECMAScript spec);
   // verified against the generic path below in zones with 30-minute and midnight DST changes.
-  if (zone === 'local' && w.y >= 100) return new Date(w.y, w.M, w.D, w.h, w.m, w.s, w.ms).getTime()
+  if (zone === 'local' && w.y >= 100 && disambiguation === 'compatible') {
+    return new Date(w.y, w.M, w.D, w.h, w.m, w.s, w.ms).getTime()
+  }
   const local = wallToUtcMs(w)
   if (zone === 'UTC') return local
   const fixed = parseOffset(zone)
@@ -227,8 +248,15 @@ export function wallToEpoch(w: Wall, zone: string): number {
   for (const off of candidates) {
     if (offsetAt(local - off * 60000, zone) === off) valid.push(off)
   }
-  if (valid.length) return local - Math.max(...valid) * 60000
-  return local - before * 60000
+  if (valid.length === 1) return local - valid[0] * 60000
+  if (valid.length > 1) {
+    // repeated time: a larger offset is the earlier instant
+    if (disambiguation === 'reject') return NaN
+    return local - (disambiguation === 'later' ? Math.min(...valid) : Math.max(...valid)) * 60000
+  }
+  // skipped time: read it with the offset from before the gap (moves forward) or after it (moves back)
+  if (disambiguation === 'reject') return NaN
+  return local - (disambiguation === 'earlier' ? after : before) * 60000
 }
 
 /** Wall-clock fields of a UTC-ms value (instant + offset), without allocating a Date. */

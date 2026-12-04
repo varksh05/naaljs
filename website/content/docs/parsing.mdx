@@ -45,7 +45,9 @@ several formats in order. Format tokens are listed in [Format tokens](/docs/form
 | `neram([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
 | `neram(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
 
-The options object form takes `{ format, strict, locale, zone, utc, weekStart }`.
+The options object form takes `{ format, strict, locale, zone, utc, weekStart, disambiguation }`.
+`disambiguation` decides what happens to a time that daylight saving skips or repeats: see
+[Time zones](/docs/time-zones#choosing-what-happens-disambiguation).
 
 ## Invalid input
 

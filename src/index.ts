@@ -9,7 +9,9 @@ export type {
   NeramInput,
   ParseOptions,
   Plugin,
+  TzOptions,
 } from './neram.ts'
+export type { Disambiguation } from './zone.ts'
 export { Duration, duration, isDuration } from './duration.ts'
 export type { DurationInput, DurationObject, DurationUnit } from './duration.ts'
 export type { RelativeTimeOptions } from './relative.ts'

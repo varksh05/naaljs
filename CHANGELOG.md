@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `disambiguation` option for wall times that daylight saving skips or repeats, with Temporal's four values:
+  `'compatible'` (the default, unchanged), `'earlier'`, `'later'` and `'reject'` (an invalid date).
+  `neram.tz(input, zone, { disambiguation })` and `neram(input, { zone, disambiguation })`, for strings,
+  custom formats, arrays and objects. Any other value throws `RangeError`.
+
 ## 0.1.0 — 2026-12-04
 
 First release.

@@ -24,7 +24,10 @@ description: Every method on neramjs values and the neram function.
 | `neram([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
 | `neram(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
 
-Options object: `{ format, strict, locale, zone, utc, weekStart }`.
+Options object: `{ format, strict, locale, zone, utc, weekStart, disambiguation }`. `disambiguation`
+(`'compatible'` default, `'earlier'`, `'later'`, `'reject'`) settles wall times that daylight saving skips or repeats;
+see [Time zones](/docs/time-zones#choosing-what-happens-disambiguation). `neram.tz(input, zone, options)` takes the same
+`format`, `strict`, `locale` and `disambiguation`.
 
 ## Read and change parts
 

@@ -96,6 +96,45 @@ describe('daylight saving time', () => {
     assert.equal(neram.tz('2026-03-08 02:30', NY).format('HH:mm Z'), '03:30 -04:00')
     assert.equal(neram.tz('2026-11-01 01:30', NY).format('HH:mm Z'), '01:30 -04:00')
   })
+
+  test('disambiguation: compatible, earlier, later, reject (as in Temporal)', () => {
+    const at = (wall: string, disambiguation: 'compatible' | 'earlier' | 'later' | 'reject') =>
+      neram.tz(wall, NY, { disambiguation })
+    // skipped: 02:30 does not exist on 8 Mar 2026 in New York
+    assert.equal(at('2026-03-08 02:30', 'compatible').toISOString(), '2026-03-08T07:30:00.000Z') // 03:30 EDT
+    assert.equal(at('2026-03-08 02:30', 'later').toISOString(), '2026-03-08T07:30:00.000Z')
+    assert.equal(at('2026-03-08 02:30', 'earlier').toISOString(), '2026-03-08T06:30:00.000Z') // 01:30 EST
+    invalid(at('2026-03-08 02:30', 'reject'))
+    // repeated: 01:30 happens twice on 1 Nov 2026
+    assert.equal(at('2026-11-01 01:30', 'compatible').toISOString(), '2026-11-01T05:30:00.000Z') // EDT
+    assert.equal(at('2026-11-01 01:30', 'earlier').toISOString(), '2026-11-01T05:30:00.000Z')
+    assert.equal(at('2026-11-01 01:30', 'later').toISOString(), '2026-11-01T06:30:00.000Z') // EST
+    invalid(at('2026-11-01 01:30', 'reject'))
+    // ordinary times are the same in every mode
+    for (const d of ['compatible', 'earlier', 'later', 'reject'] as const) {
+      assert.equal(at('2026-07-01 12:00', d).toISOString(), '2026-07-01T16:00:00.000Z', d)
+    }
+  })
+
+  test('disambiguation works for every input that is a wall time, and in odd zones', () => {
+    const reject = { zone: NY, disambiguation: 'reject' } as const
+    invalid(neram('2026-03-08 02:30', reject))
+    invalid(neram([2026, 2, 8, 2, 30], reject))
+    invalid(neram({ year: 2026, month: 2, date: 8, hour: 2, minute: 30 }, reject))
+    invalid(neram.tz('08/03/2026 02:30', NY, { format: 'DD/MM/YYYY HH:mm', disambiguation: 'reject' }))
+    // an explicit offset is never ambiguous
+    assert.ok(neram('2026-03-08T02:30:00-05:00', reject).isValid())
+    // Lord Howe moves its clocks by 30 minutes: 02:15 is skipped on 4 Oct 2026
+    const LH = 'Australia/Lord_Howe'
+    assert.equal(neram.tz('2026-10-04 02:15', LH, { disambiguation: 'earlier' }).format('HH:mm Z'), '01:45 +10:30')
+    assert.equal(neram.tz('2026-10-04 02:15', LH, { disambiguation: 'later' }).format('HH:mm Z'), '02:45 +11:00')
+    invalid(neram.tz('2026-10-04 02:15', LH, { disambiguation: 'reject' }))
+  })
+
+  test('a disambiguation that is not one of the four throws', () => {
+    assert.throws(() => neram.tz('2026-01-01', NY, { disambiguation: 'nearest' as never }), RangeError)
+    assert.throws(() => neram('2026-01-01', { disambiguation: 'EARLIER' as never }), RangeError)
+  })
   test('days keep the clock time; hours are elapsed time', () => {
     const d = neram.tz('2026-03-07 09:00', NY)
     assert.equal(d.add(1, 'day').format('MM-DD HH:mm'), '03-08 09:00')
