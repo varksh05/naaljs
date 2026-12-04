@@ -22,7 +22,7 @@ export function baseOptions(): BaseLayoutProps {
     links: [
       { text: 'Docs', url: '/docs', active: 'nested-url', icon: <HugeiconsIcon icon={BookOpen01Icon} /> },
       { text: 'Playground', url: '/playground', icon: <HugeiconsIcon icon={PlayCircleIcon} /> },
-      // GitHub link with the star count: in the navbar on the home page, in the sidebar in the docs
+      // GitHub link with the star count in the home navbar; the docs layout moves it next to the theme switch
       { type: 'custom', secondary: true, children: <GithubStars /> },
     ],
   };
