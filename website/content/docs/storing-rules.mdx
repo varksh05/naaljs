@@ -48,6 +48,30 @@ event.with({ exdate: [...json.exdate, '2026-12-14 09:00'] }).take(2, { from: '20
 event.with({ until: '2026-12-31' }).isInfinite() // → false
 ```
 
+## Moved occurrences
+
+JSON keeps each [override](/docs/recurrence#move-one-occurrence) as it is. RFC 5545 text has no field for
+a single moved time, so `toString()` writes the original time as an `EXDATE` and the new time as an `RDATE`.
+Both give the same dates. Only JSON keeps the link to the original time and the override's own `duration`.
+
+```js
+import { rrule } from 'neramjs/recur'
+
+const event = rrule({
+  freq: 'weekly', byDay: ['MO', 'WE'], dtstart: '2026-12-07 09:00', tz: 'Asia/Kolkata',
+  overrides: [{ original: '2026-12-09 09:00', start: '2026-12-10 11:00' }],
+})
+
+event.toJSON().overrides
+// → [{ original: '2026-12-09T09:00:00+05:30[Asia/Kolkata]', start: '2026-12-10T11:00:00+05:30[Asia/Kolkata]' }]
+event.toString()
+// → 'DTSTART;TZID=Asia/Kolkata:20261207T090000\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE\nRDATE;TZID=Asia/Kolkata:20261210T110000\nEXDATE;TZID=Asia/Kolkata:20261209T090000'
+
+// Move it again: replace the override for that original
+event.with({ overrides: [{ original: '2026-12-09 09:00', start: '2026-12-11 09:00' }] }).take(3, { from: '2026-12-07', as: 'local' })
+// → ['2026-12-07T09:00:00', '2026-12-11T09:00:00', '2026-12-14T09:00:00']
+```
+
 ## Query by date in SQL
 
 To find "events between X and Y", store `series_start` and `series_end` columns next to the rule

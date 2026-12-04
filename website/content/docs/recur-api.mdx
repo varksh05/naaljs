@@ -19,6 +19,7 @@ description: Options and queries for rrule() and cron().
 | `byYearDay`, `byWeekNo`, `byHour`, `byMinute`, `bySecond`, `bySetPos`, `wkst` | RFC 5545 parts |
 | `allDay` | occurrences are dates |
 | `exdate` / `rdate` | cancelled dates / extra dates |
+| `overrides` | moved occurrences: `[{ original, start, duration? }]`; see [Move one occurrence](/docs/recurrence#move-one-occurrence) |
 
 Rule methods: `toString()`, `toJSON()`, `toText(locale?)`, `with(changes)`, `isInfinite()`, plus the queries below.
 `parseRRule(text)` returns the options without creating a rule.

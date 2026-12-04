@@ -105,7 +105,7 @@ console.log(JSON.stringify([
   writeFileSync(
     join(dir, 'consumer.mts'),
     `import { neram, type Neram, type NeramInput, type Duration, type NeramLocaleData } from 'neramjs'
-import { rrule, cron, type RRule, type RRuleOptions, type RRuleJSON, type Cron } from 'neramjs/recur'
+import { rrule, cron, type RRule, type RRuleOptions, type RRuleJSON, type RRuleOverride, type Cron } from 'neramjs/recur'
 
 const d: Neram = neram.tz('2026-12-04 09:00', 'Asia/Kolkata')
 const input: NeramInput = '2026-12-04'
@@ -118,6 +118,9 @@ const one: string = ld.months(d)
 const opts: RRuleOptions = { freq: 'weekly', byDay: ['MO'], dtstart: '2026-12-07 09:00', tz: 'UTC' }
 const r: RRule = rrule(opts)
 const json: RRuleJSON = r.toJSON()
+const moved: RRuleOverride = { original: '2026-12-07 09:00', start: '2026-12-08 09:00', duration: { hours: 1 } }
+const withMove: RRule = rrule({ ...opts, overrides: [moved] })
+const movedFrom: string | undefined = withMove.all({ limit: 2, as: 'record' })[1].original
 const isoList: string[] = r.take(2, { from: '2026-12-01', as: 'iso' })
 const epochs: number[] = r.take(2, { from: '2026-12-01', as: 'epoch' })
 const next: Neram | null = r.after('2026-12-01')
@@ -154,6 +157,7 @@ const later: neram.Neram = neram.tz('2026-11-01 01:30', 'America/New_York', { di
 const r: recur.RRule = recur.rrule({ freq: 'weekly', byDay: ['MO'], dtstart: '2026-12-07 09:00', tz: 'UTC' })
 const iso: string[] = r.take(2, { from: '2026-12-01', as: 'iso' })
 const opts: recur.RRuleJSON = r.toJSON()
+const override: recur.RRuleOverrideJSON | undefined = opts.overrides?.[0]
 // @ts-expect-error unknown unit
 neram().add(1, 'fortnight')
 export { n, same, dur, iso, opts, later }

@@ -264,6 +264,119 @@ describe('RRULE: storing and loading', () => {
   })
 })
 
+describe('RRULE: moving single occurrences (overrides)', () => {
+  const weekly = (extra: object = {}) =>
+    rrule({ freq: 'weekly', byDay: 'TU', dtstart: '2026-12-01 10:00', tz: IST, count: 4, ...extra })
+  const moved = weekly({ overrides: [{ original: '2026-12-08 10:00', start: '2026-12-10 15:00', duration: { hours: 2 } }] })
+  const local = { as: 'local' } as const
+
+  test('the occurrence appears at its new time in every query', () => {
+    assert.deepEqual(moved.all(local), ['2026-12-01T10:00:00', '2026-12-10T15:00:00', '2026-12-15T10:00:00', '2026-12-22T10:00:00'])
+    assert.deepEqual(moved.between('2026-12-08', '2026-12-09 23:59', local), [])
+    assert.deepEqual(moved.between('2026-12-10', '2026-12-10 23:59', local), ['2026-12-10T15:00:00'])
+    assert.equal(moved.after('2026-12-08 09:00', local), '2026-12-10T15:00:00')
+    assert.equal(moved.before('2026-12-12', local), '2026-12-10T15:00:00')
+    assert.deepEqual(moved.take(2, { from: '2026-12-02', ...local }), ['2026-12-10T15:00:00', '2026-12-15T10:00:00'])
+    assert.equal(moved.includes('2026-12-08 10:00'), false)
+    assert.equal(moved.includes('2026-12-10 15:00'), true)
+    assert.deepEqual([...moved].map((d) => d.format('MM-DD HH:mm')), ['12-01 10:00', '12-10 15:00', '12-15 10:00', '12-22 10:00'])
+  })
+
+  test('count still counts the original; a move can go before dtstart or past the end', () => {
+    assert.equal(moved.all().length, 4)
+    const early = weekly({ overrides: [{ original: '2026-12-01 10:00', start: '2026-11-30 09:00' }] })
+    assert.equal(early.all(local)[0], '2026-11-30T09:00:00')
+    assert.equal(early.after('2026-11-01', local), '2026-11-30T09:00:00')
+    const late = weekly({ overrides: [{ original: '2026-12-22 10:00', start: '2027-01-05 10:00' }] })
+    assert.equal(late.all(local).at(-1), '2027-01-05T10:00:00')
+  })
+
+  test('records say where an occurrence was moved from; instances use its own duration', () => {
+    const [rec] = moved.between('2026-12-10', '2026-12-11', { as: 'record' })
+    assert.equal(rec.original, '2026-12-08T04:30:00.000Z')
+    assert.equal(moved.between('2026-12-15', '2026-12-16', { as: 'record' })[0].original, undefined)
+    assert.deepEqual(moved.instances('2026-12-09', '2026-12-16', { duration: { hours: 1 }, ...local }), [
+      { start: '2026-12-10T15:00:00', end: '2026-12-10T17:00:00' },
+      { start: '2026-12-15T10:00:00', end: '2026-12-15T11:00:00' },
+    ])
+  })
+
+  test('two occurrences can swap times; moves combine with rdate and exdate', () => {
+    const swap = weekly({
+      overrides: [
+        { original: '2026-12-08 10:00', start: '2026-12-15 10:00' },
+        { original: '2026-12-15 10:00', start: '2026-12-08 10:00' },
+      ],
+    })
+    assert.deepEqual(swap.all(local), weekly().all(local))
+    const mixed = weekly({
+      rdate: ['2026-12-03 18:00'],
+      exdate: ['2026-12-15 10:00'],
+      overrides: [{ original: '2026-12-03 18:00', start: '2026-12-04 18:00' }],
+    })
+    assert.deepEqual(mixed.all(local), ['2026-12-01T10:00:00', '2026-12-04T18:00:00', '2026-12-08T10:00:00', '2026-12-22T10:00:00'])
+  })
+
+  test('the wall time is kept across DST, and all-day rules move by date', () => {
+    const ny = rrule({
+      freq: 'weekly', byDay: 'SA', dtstart: '2026-10-24 09:00', tz: NY, count: 3,
+      overrides: [{ original: '2026-10-31 09:00', start: '2026-11-01 09:00' }],
+    })
+    assert.deepEqual(ny.all({ as: 'zoned' }), [
+      '2026-10-24T09:00:00-04:00[America/New_York]',
+      '2026-11-01T09:00:00-05:00[America/New_York]',
+      '2026-11-07T09:00:00-05:00[America/New_York]',
+    ])
+    const birthday = rrule({
+      freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz: 'UTC', count: 2,
+      overrides: [{ original: '2027-12-25', start: '2027-12-26' }],
+    })
+    assert.deepEqual(birthday.all(local), ['2026-12-25', '2027-12-26'])
+  })
+
+  test('JSON keeps the override; RFC 5545 text keeps the same dates as EXDATE + RDATE', () => {
+    const json = moved.toJSON()
+    assert.deepEqual(json.overrides, [
+      { original: '2026-12-08T10:00:00+05:30[Asia/Kolkata]', start: '2026-12-10T15:00:00+05:30[Asia/Kolkata]', duration: 'PT2H' },
+    ])
+    const fromJson = rrule(JSON.parse(JSON.stringify(json)))
+    assert.deepEqual(fromJson.toJSON(), json)
+    assert.equal(fromJson.between('2026-12-10', '2026-12-11', { as: 'record' })[0].original, '2026-12-08T04:30:00.000Z')
+    const text = moved.toString()
+    assert.match(text, /^RDATE;TZID=Asia\/Kolkata:20261210T150000$/m)
+    assert.match(text, /^EXDATE;TZID=Asia\/Kolkata:20261208T100000$/m)
+    assert.deepEqual(rrule(text).all(local), moved.all(local))
+    // with() keeps overrides, and still checks them against the changed rule
+    assert.equal(moved.with({ count: 5 }).all().length, 5)
+    assert.throws(() => moved.with({ count: 1 }), /not an occurrence/)
+    assert.deepEqual(moved.with({ overrides: [] }).all(local), weekly().all(local))
+  })
+
+  test('mistakes throw RangeError', () => {
+    const bad = (overrides: unknown) => () => weekly({ overrides })
+    assert.throws(bad([{ original: '2026-12-09 10:00', start: '2026-12-09 11:00' }]), /not an occurrence/)
+    assert.throws(bad([{ original: '2026-12-08 10:00', start: '2026-12-15 10:00' }]), /already an occurrence/)
+    assert.throws(bad([{ original: '2026-12-08 10:00' }]), /needs \{ original, start \}/)
+    assert.throws(bad([{ original: '2026-12-08 10:00', start: 'soon' }]), RangeError)
+    assert.throws(bad([{ original: '2026-12-08 10:00', start: '2026-12-09 10:00', end: '2026-12-09 11:00' }]), /unknown override option "end"/)
+    assert.throws(bad([{ original: '2026-12-08 10:00', start: '2026-12-09 10:00', duration: { hours: -1 } }]), /zero or more/)
+    assert.throws(
+      bad([
+        { original: '2026-12-08 10:00', start: '2026-12-09 10:00' },
+        { original: '2026-12-08 10:00', start: '2026-12-10 10:00' },
+      ]),
+      /overridden twice/,
+    )
+    assert.throws(
+      bad([
+        { original: '2026-12-08 10:00', start: '2026-12-09 10:00' },
+        { original: '2026-12-15 10:00', start: '2026-12-09 10:00' },
+      ]),
+      /two overrides move to/,
+    )
+  })
+})
+
 describe('output formats', () => {
   const r = rrule({ freq: 'daily', dtstart: '2026-12-07 09:00', tz: IST, count: 1 })
   test('every format', () => {

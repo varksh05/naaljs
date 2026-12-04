@@ -1,4 +1,4 @@
-import { duration, type DurationInput } from '../duration.ts'
+import { duration, type Duration, type DurationInput } from '../duration.ts'
 import { Neram, neram, type NeramInput } from '../neram.ts'
 
 /** A database-friendly occurrence: store `utc` (or `epoch`) for querying, `local` + `tz` for display. */
@@ -12,6 +12,8 @@ export interface OccurrenceRecord {
   /** Milliseconds since the epoch */
   epoch: number
   allDay: boolean
+  /** For an occurrence moved with `overrides`: the UTC ISO start it was moved from (RFC 5545 RECURRENCE-ID). */
+  original?: string
 }
 
 export interface OutputMap {
@@ -54,6 +56,14 @@ export abstract class Schedule {
   protected abstract startMs(): number
   /** True when the schedule never ends. */
   abstract isInfinite(): boolean
+  /** For an occurrence moved from elsewhere: where it was moved from. */
+  protected originalOf(_ms: number): number | undefined {
+    return undefined
+  }
+  /** An occurrence's own duration, when it has one (a moved occurrence with a duration). */
+  protected durationOf(_ms: number): Duration | undefined {
+    return undefined
+  }
 
   protected coerce(input: NeramInput): number {
     const ms = neram(input, { zone: this.tz }).valueOf()
@@ -74,9 +84,13 @@ export abstract class Schedule {
       case 'iso': v = d.toISOString(); break
       case 'zoned': v = d.toZonedISOString(); break
       case 'local': v = local(); break
-      case 'record':
-        v = { utc: d.toISOString(), local: local(), tz: d.timezone(), epoch: ms, allDay: this.allDay }
+      case 'record': {
+        const r: OccurrenceRecord = { utc: d.toISOString(), local: local(), tz: d.timezone(), epoch: ms, allDay: this.allDay }
+        const original = this.originalOf(ms)
+        if (original !== undefined) r.original = new Date(original).toISOString()
+        v = r
         break
+      }
       default: throw new RangeError(`neram: unknown output format "${String(as)}"`)
     }
     return v as Out<A>
@@ -187,7 +201,7 @@ export abstract class Schedule {
     for (const ms of this.iterate(f - slack)) {
       if (ms >= t) break
       const start = neram(ms, { zone: this.tz })
-      const end = start.add(dur)
+      const end = start.add(this.durationOf(ms) ?? dur)
       if (end.valueOf() <= f && ms < f) continue
       res.push({ start: this.out(ms, opts.as), end: this.out(end.valueOf(), opts.as) })
     }

@@ -65,6 +65,35 @@ first(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz }))       
 | `freq: 'yearly', byMonth: 11, byDay: '4TH'` | fourth Thursday of November |
 | `allDay: true` | occurrences are dates, not times |
 
+## Move one occurrence
+
+To reschedule one meeting without changing the series, add an override. `original` is the occurrence's usual
+time and `start` is its new time. `duration` is optional and is used by `instances()` for that occurrence.
+
+```js
+import { rrule } from 'neramjs/recur'
+
+const sync = rrule({
+  freq: 'weekly',
+  byDay: 'TU',
+  dtstart: '2026-12-01 10:00',
+  tz: 'Asia/Kolkata',
+  count: 4,
+  overrides: [{ original: '2026-12-08 10:00', start: '2026-12-10 15:00', duration: { hours: 2 } }],
+})
+
+sync.all({ as: 'local' })
+// → ['2026-12-01T10:00:00', '2026-12-10T15:00:00', '2026-12-15T10:00:00', '2026-12-22T10:00:00']
+
+sync.includes('2026-12-08 10:00') // → false
+sync.between('2026-12-10', '2026-12-11', { as: 'record' })[0].original // → '2026-12-08T04:30:00.000Z'
+```
+
+- The moved occurrence shows up in every query at its new time, even when that is before `dtstart` or after the end.
+- `count` still counts it at its original time, so the series keeps the same number of occurrences.
+- To cancel an occurrence, add it to `exdate`. An override can't move onto an occurrence that is still in place,
+  and each occurrence can be moved only once. Mistakes throw `RangeError`.
+
 ## Tricky dates
 
 - **Impossible dates are skipped:** "monthly on the 31st" skips short months; Feb 29 occurs only in leap years.
@@ -74,6 +103,7 @@ first(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz }))       
   occurrence. With `interval`, the cycle counts from the week (or month) containing `dtstart`: "every 2 weeks on
   Tuesday" starting on Friday 1 Jan 2027 first occurs on Tue 12 Jan, because the Tuesday of the starting week has
   already passed.
-- **`count`** counts occurrences before cancelled dates (`exdate`) are removed, as the standard requires.
+- **`count`** counts occurrences before cancelled dates (`exdate`) are removed and before overrides move them, as the
+  standard requires.
 
 See [Recurrence API](/docs/recur-api) for every option and query.

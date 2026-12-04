@@ -6,6 +6,10 @@
   `'compatible'` (the default, unchanged), `'earlier'`, `'later'` and `'reject'` (an invalid date).
   `neram.tz(input, zone, { disambiguation })` and `neram(input, { zone, disambiguation })`, for strings,
   custom formats, arrays and objects. Any other value throws `RangeError`.
+- `neramjs/recur`: move single occurrences of a repeat rule with `overrides: [{ original, start, duration? }]`
+  (RFC 5545 `RECURRENCE-ID`). The moved occurrence appears at its new time in every query, `count` still counts
+  the original, `as: 'record'` adds `original`, and `instances()` uses the override's own `duration`. JSON keeps
+  overrides; `toString()` writes them as `EXDATE` + `RDATE`.
 
 ## 0.1.0 — 2026-12-04
 

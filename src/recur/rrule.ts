@@ -1,6 +1,7 @@
 import { civilFromDays, dayOfYear, daysInMonth, daysInYear, weekOfYear, weeksInYear } from '../calendar.ts'
 import { formatList } from '../intl.ts'
 import { localeData, ordinal } from '../locale.ts'
+import { duration, type Duration, type DurationInput } from '../duration.ts'
 import { Neram, neram, type NeramInput } from '../neram.ts'
 import { normalizeZone, utcFromParts, wallOfMs, wallToEpoch, type Wall } from '../zone.ts'
 import { Schedule } from './schedule.ts'
@@ -15,6 +16,23 @@ export type Weekday = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU'
 export type ByDay = Weekday | `${'' | '+' | '-'}${number}${Weekday}` | { day: Weekday; n?: number }
 
 type OneOrMany<T> = T | T[]
+
+/** One occurrence moved to another time (RFC 5545 RECURRENCE-ID), e.g. one standup moved to the afternoon. */
+export interface RRuleOverride {
+  /** The occurrence being moved, as the rule produces it. A string without an offset is a wall time in `tz`. */
+  original: NeramInput
+  /** Its new start. */
+  start: NeramInput
+  /** Its own length, used by instances() instead of the query's duration. */
+  duration?: DurationInput
+}
+
+export interface RRuleOverrideJSON {
+  original: string
+  start: string
+  /** ISO 8601 duration, e.g. "PT2H" */
+  duration?: string
+}
 
 export interface RRuleOptions {
   freq: Frequency | Uppercase<Frequency>
@@ -47,6 +65,8 @@ export interface RRuleOptions {
   rdate?: NeramInput[]
   /** Cancelled occurrences (EXDATE). All-day rules match by date; timed rules by exact instant. */
   exdate?: NeramInput[]
+  /** Single occurrences moved to another time, optionally with their own duration. */
+  overrides?: RRuleOverride[]
 }
 
 /** The rule as plain JSON: dates are RFC 9557 strings, ready to store. */
@@ -70,6 +90,7 @@ export interface RRuleJSON {
   bySetPos?: number[]
   rdate?: string[]
   exdate?: string[]
+  overrides?: RRuleOverrideJSON[]
 }
 
 // ---------------------------------------------------------------------------
@@ -80,7 +101,7 @@ const FREQS: Frequency[] = ['yearly', 'monthly', 'weekly', 'daily', 'hourly', 'm
 
 const OPTION_KEYS = new Set([
   'freq', 'dtstart', 'tz', 'allDay', 'interval', 'count', 'until', 'wkst', 'byMonth', 'byWeekNo', 'byYearDay',
-  'byMonthDay', 'byDay', 'byHour', 'byMinute', 'bySecond', 'bySetPos', 'rdate', 'exdate',
+  'byMonthDay', 'byDay', 'byHour', 'byMinute', 'bySecond', 'bySetPos', 'rdate', 'exdate', 'overrides',
 ])
 const YEARLY = 0, MONTHLY = 1, WEEKLY = 2, DAILY = 3, HOURLY = 4, MINUTELY = 5, SECONDLY = 6
 const WEEKDAYS: Weekday[] = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
@@ -156,6 +177,11 @@ export class RRule extends Schedule {
   readonly #dt: { y: number; M: number; D: number; dow: number; h: number; m: number; s: number }
   readonly #exdates: Set<number>
   readonly #rdates: number[]
+  /** original ms → moved occurrence */
+  readonly #moves = new Map<number, { start: number; duration?: Duration }>()
+  /** moved start ms → original ms, and the moved starts in order */
+  readonly #movedFrom = new Map<number, number>()
+  readonly #movedStarts: number[] = []
 
   constructor(opts: RRuleOptions) {
     super()
@@ -260,6 +286,54 @@ export class RRule extends Schedule {
     }
     this.#exdates = new Set((opts.exdate ?? []).map(toMs))
     this.#rdates = [...new Set((opts.rdate ?? []).map(toMs))].sort((a, b) => a - b)
+
+    for (const ov of opts.overrides ?? []) {
+      if (typeof ov !== 'object' || ov === null || ov.original === undefined || ov.start === undefined) {
+        throw new RangeError('neram: each override needs { original, start }')
+      }
+      for (const key of Object.keys(ov)) {
+        if (key !== 'original' && key !== 'start' && key !== 'duration') {
+          throw new RangeError(`neram: unknown override option "${key}"`)
+        }
+      }
+      const original = toMs(ov.original)
+      const start = toMs(ov.start)
+      let dur: Duration | undefined
+      if (ov.duration !== undefined) {
+        dur = duration(ov.duration)
+        if (!dur.isValid() || dur.valueOf() < 0) throw new RangeError('neram: an override duration must be zero or more')
+      }
+      if (this.#moves.has(original)) {
+        throw new RangeError(`neram: ${this.#label(original)} is overridden twice`)
+      }
+      if (this.#movedFrom.has(start)) {
+        throw new RangeError(`neram: two overrides move to ${this.#label(start)}`)
+      }
+      if (!this.#baseHas(original)) {
+        throw new RangeError(`neram: override original ${this.#label(original)} is not an occurrence of the rule`)
+      }
+      this.#moves.set(original, { start, duration: dur })
+      this.#movedFrom.set(start, original)
+    }
+    // A move may not land on an occurrence that stays where it is (it would vanish into it).
+    for (const [start] of this.#movedFrom) {
+      if (this.#baseHas(start) && !this.#moves.has(start)) {
+        throw new RangeError(
+          `neram: an override moves onto ${this.#label(start)}, which is already an occurrence; cancel that one with exdate first`,
+        )
+      }
+    }
+    this.#movedStarts.push(...[...this.#movedFrom.keys()].sort((a, b) => a - b))
+  }
+
+  #label(ms: number): string {
+    const d = neram(ms, { zone: this.tz })
+    return this.allDay ? d.format('YYYY-MM-DD') : d.toZonedISOString()
+  }
+
+  #baseHas(ms: number): boolean {
+    for (const x of this.#base(ms)) return x === ms
+    return false
   }
 
   isInfinite(): boolean {
@@ -267,7 +341,16 @@ export class RRule extends Schedule {
   }
 
   protected startMs(): number {
-    return Math.min(this.#dtMs, this.#rdates[0] ?? Infinity)
+    return Math.min(this.#dtMs, this.#rdates[0] ?? Infinity, this.#movedStarts[0] ?? Infinity)
+  }
+
+  protected override originalOf(ms: number): number | undefined {
+    return this.#movedFrom.get(ms)
+  }
+
+  protected override durationOf(ms: number): Duration | undefined {
+    const original = this.#movedFrom.get(ms)
+    return original === undefined ? undefined : this.#moves.get(original)!.duration
   }
 
   get freq(): Frequency {
@@ -460,8 +543,24 @@ export class RRule extends Schedule {
     }
   }
 
-  /** RRULE ∪ RDATE − EXDATE, ascending. */
+  /** (RRULE ∪ RDATE − EXDATE − moved originals) ∪ moved starts, ascending. */
   protected *iterate(fromMs: number): Generator<number> {
+    if (!this.#moves.size) {
+      yield* this.#base(fromMs)
+      return
+    }
+    const moved = this.#movedStarts.filter((s) => s >= fromMs)
+    let i = 0
+    for (const ms of this.#base(fromMs)) {
+      if (this.#moves.has(ms)) continue
+      while (i < moved.length && moved[i] < ms) yield moved[i++]
+      yield ms
+    }
+    for (; i < moved.length; i++) yield moved[i]
+  }
+
+  /** RRULE ∪ RDATE − EXDATE, ascending. */
+  *#base(fromMs: number): Generator<number> {
     const rd = this.#rdates.filter((r) => r >= fromMs)
     let i = 0
     let last = -Infinity
@@ -526,8 +625,13 @@ export class RRule extends Schedule {
    */
   toString(): string {
     const lines = [this.#dateProp('DTSTART', [this.#dtMs]), `RRULE:${this.rruleString()}`]
-    if (this.#rdates.length) lines.push(this.#dateProp('RDATE', this.#rdates))
-    if (this.#exdates.size) lines.push(this.#dateProp('EXDATE', [...this.#exdates].sort((a, b) => a - b)))
+    // RFC 5545 has no place inside a rule to link a moved occurrence to the one it replaces (that is a
+    // separate VEVENT with RECURRENCE-ID), so a move is written as EXDATE + RDATE: the same dates.
+    // toJSON() keeps the link and the override's duration.
+    const rdates = [...new Set([...this.#rdates, ...this.#movedStarts])].sort((a, b) => a - b)
+    const exdates = [...new Set([...this.#exdates, ...this.#moves.keys()])].sort((a, b) => a - b)
+    if (rdates.length) lines.push(this.#dateProp('RDATE', rdates))
+    if (exdates.length) lines.push(this.#dateProp('EXDATE', exdates))
     return lines.join('\n')
   }
 
@@ -550,6 +654,13 @@ export class RRule extends Schedule {
     if (o.byDay) out.byDay = o.byDay.map((r) => `${r.n || ''}${WEEKDAYS[r.w]}`)
     if (this.#rdates.length) out.rdate = this.#rdates.map(z)
     if (this.#exdates.size) out.exdate = [...this.#exdates].sort((a, b) => a - b).map(z)
+    if (this.#moves.size) {
+      out.overrides = [...this.#moves].sort((a, b) => a[0] - b[0]).map(([original, m]) => {
+        const o: RRuleOverrideJSON = { original: z(original), start: z(m.start) }
+        if (m.duration) o.duration = m.duration.toISOString()
+        return o
+      })
+    }
     return out
   }
 

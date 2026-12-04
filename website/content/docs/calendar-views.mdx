@@ -34,4 +34,5 @@ yoga.between(month, month.endOf('month')).map((d) => d.tz(viewerTz).format('ddd 
 // → ['Tue 1, 12:30', 'Tue 8, 12:30', 'Tue 15, 12:30', 'Tue 22, 12:30', 'Tue 29, 12:30']
 ```
 
-`duration` accepts anything `neram.duration()` takes: `{ hours: 1 }`, `'PT45M'` or milliseconds.
+`duration` accepts anything `neram.duration()` takes: `{ hours: 1 }`, `'PT45M'` or milliseconds. A
+[moved occurrence](/docs/recurrence#move-one-occurrence) with its own `duration` uses that instead.
