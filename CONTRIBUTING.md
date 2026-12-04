@@ -21,15 +21,15 @@ Every README example with a `// → value` comment is checked by `test/readme.te
 
 ## Docs site
 
-The docs at https://varksh05.github.io/neramjs live in `website/` (Fumadocs on Next.js, static export).
-Pushes to `main` publish them to GitHub Pages.
+The docs site and playground live in their own repository,
+[varksh05/neramjs-website](https://github.com/varksh05/neramjs-website). Its examples and playground use the
+published npm package. To check docs for an unreleased feature against this repository's source, clone it next to
+this one and run:
 
 ```bash
-cd website
-npm install
-npm run dev              # http://localhost:3000, with the playground built from ../src
-npm run check:examples   # runs every ```js block in content/docs against ../src
-npm run build            # static site in website/out
+cd ../neramjs-website
+NERAM_DIR=../neram npm run check:examples   # runs every ```js block in the docs against ../neram/src
+NERAM_DIR=../neram npm run dev              # http://localhost:3000, playground built from ../neram/src
 ```
 
 A docs example with a `// → value` comment is an assertion, so the docs cannot drift from the library.

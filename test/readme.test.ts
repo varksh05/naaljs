@@ -82,7 +82,7 @@ for (const [i, b] of blocks.entries()) {
 }
 
 test('README examples actually assert something', () => {
-  // The README is short and links to the docs; the docs examples are checked by website/scripts/check-examples.mjs.
+  // The README is short and links to the docs; the docs examples are checked in the varksh05/neramjs-website repository.
   assert.ok(blocks.length >= 4, `found ${blocks.length} blocks`)
   assert.ok(checks >= 8, `only ${checks} checks ran`)
 })
