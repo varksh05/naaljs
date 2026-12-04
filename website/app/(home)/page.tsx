@@ -150,22 +150,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-6xl px-6 pb-20">
-        <a
-          href={author.githubUrl}
-          className="mx-auto flex w-fit items-center gap-3 rounded-full border bg-fd-card py-2 pr-5 pl-2 transition-colors hover:bg-fd-accent"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
-          <img src={author.avatarUrl} alt="" width={40} height={40} className="size-10 rounded-full border" />
-          <span className="font-semibold">{author.name}</span>
-        </a>
-      </section>
-
       <footer className="flex flex-col items-center gap-3 border-t py-8 text-center text-sm text-fd-muted-foreground">
         <GithubStars />
-        <p>
-          MIT licensed · Made by{' '}
-          <a href={author.githubUrl} className="underline underline-offset-4">
+        <p className="flex items-center gap-1.5">
+          MIT licensed · Made by
+          <a
+            href={author.githubUrl}
+            className="inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2 pl-0.5 font-medium text-fd-foreground transition-colors hover:bg-fd-accent"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
+            <img src={author.avatarUrl} alt="" width={24} height={24} className="size-6 rounded-full border" />
             {author.name}
           </a>
         </p>
