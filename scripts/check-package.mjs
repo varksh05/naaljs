@@ -19,7 +19,7 @@ const ok = (msg) => console.log(`✔ ${msg}`)
 // 1. Tarball contents -------------------------------------------------------------------------------
 const [packed] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', tmpdir()], root))
 const files = packed.files.map((f) => f.path.replaceAll('\\', '/'))
-for (const bad of ['src/', 'test/', 'bench/', 'scripts/', '.github/', 'tsconfig.json', 'node_modules/']) {
+for (const bad of ['src/', 'test/', 'bench/', 'scripts/', '.github/', 'website/', 'assets/', 'tsconfig.json', 'node_modules/']) {
   assert.ok(!files.some((f) => f.startsWith(bad)), `tarball must not contain ${bad}`)
 }
 const targets = new Set()

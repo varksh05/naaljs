@@ -1,0 +1,37 @@
+---
+icon: Calendar
+title: Calendar views
+description: Get start and end times for every occurrence that overlaps a day, week or month.
+---
+
+`instances()` returns start and end times for every occurrence that overlaps a range. That includes one that
+started before the range and is still running.
+
+```js
+import { rrule } from 'neramjs/recur'
+
+const nightShift = rrule({ freq: 'daily', dtstart: '2026-12-01 23:00', tz: 'UTC' })
+
+nightShift.instances('2026-12-03', '2026-12-04', { duration: { hours: 8 }, as: 'local' })
+// → [{ start: '2026-12-02T23:00:00', end: '2026-12-03T07:00:00' }, { start: '2026-12-03T23:00:00', end: '2026-12-04T07:00:00' }]
+```
+
+The shift that started at 23:00 on 2 December is included, because it is still running on 3 December.
+
+## A month view
+
+Expand each rule for the visible range, in the event's zone, then show the times in the viewer's zone.
+
+```js
+import { neram } from 'neramjs'
+import { rrule } from 'neramjs/recur'
+
+const viewerTz = 'Europe/London'
+const yoga = rrule({ freq: 'weekly', byDay: 'TU', dtstart: '2026-12-01 18:00', tz: 'Asia/Kolkata' })
+
+const month = neram.tz('2026-12-01', viewerTz)
+yoga.between(month, month.endOf('month')).map((d) => d.tz(viewerTz).format('ddd D, HH:mm'))
+// → ['Tue 1, 12:30', 'Tue 8, 12:30', 'Tue 15, 12:30', 'Tue 22, 12:30', 'Tue 29, 12:30']
+```
+
+`duration` accepts anything `neram.duration()` takes: `{ hours: 1 }`, `'PT45M'` or milliseconds.

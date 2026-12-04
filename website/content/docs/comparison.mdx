@@ -1,0 +1,22 @@
+---
+icon: Exchange
+title: Compared with other libraries
+description: neramjs next to Day.js, Luxon and date-fns: features and bundle size.
+---
+
+Measured with esbuild (minified, gzipped) using Day.js 1.11, Luxon 3.7 and date-fns 4.4.
+
+| | neramjs | Day.js | Luxon | date-fns |
+|---|---|---|---|---|
+| Style | chainable, immutable | chainable, immutable | chainable, immutable | functions on `Date` |
+| Time zones | built in | utc + timezone plugins | built in | `@date-fns/tz` |
+| Languages | any `Intl` locale | import locale files | any `Intl` locale | import locale objects |
+| `'2026-02-30'` | invalid | rolls over to Mar 2 | invalid | invalid (`parseISO`) |
+| Recurring events and cron | built in (`neramjs/recur`) | – | – | – |
+| Business days | built in, locale weekends | – | – | Sat–Sun only |
+| Size | 13.5 KB; 20.9 KB with recur | 3.3 KB core; 8.8 KB with 7 common plugins | 21.5 KB | 11.6 KB for 5 functions + tz; grows with use |
+
+Day.js has the smallest core and the largest plugin ecosystem; date-fns tree-shakes per function; Luxon is a
+mature time-zone-first library. neramjs is new (0.x), while those three have years of production use.
+
+For speed against Day.js, see [Performance](/docs/performance).

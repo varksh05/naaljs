@@ -1,0 +1,43 @@
+---
+icon: Hourglass
+title: Relative time
+description: Show "3 hours ago", "tomorrow" and calendar phrases in any language.
+---
+
+```js
+import { neram } from 'neramjs'
+
+const now = neram.utc('2026-12-04 12:00')
+
+now.subtract(3, 'hour').from(now)                       // → '3 hours ago'
+now.add(1, 'day').from(now)                             // → 'tomorrow'
+now.subtract(2, 'month').from(now, { style: 'short' })  // → '2 mo. ago'
+now.subtract(3, 'hour').from(now, { locale: 'de' })     // → 'vor 3 Stunden'
+now.add(1, 'day').hour(9).calendar(now)                 // → 'Tomorrow at 9:00 AM'
+```
+
+In an app, compare with the current time instead: `someDate.fromNow()`.
+
+## Options
+
+`from(x)`, `to(x)`, `fromNow()` and `toNow()` take `{ style, numeric, locale, withoutSuffix }`:
+
+| Option | Values |
+|---|---|
+| `style` | `'long'` (default), `'short'`, `'narrow'` |
+| `numeric` | `'auto'` (default, gives "tomorrow") or `'always'` (gives "in 1 day") |
+| `locale` | any locale name; defaults to the value's locale |
+| `withoutSuffix` | `true` gives "3 hours" instead of "3 hours ago" |
+
+```js
+import { neram } from 'neramjs'
+
+const now = neram.utc('2026-12-04 12:00')
+
+now.add(1, 'day').from(now, { numeric: 'always' })      // → 'in 1 day'
+now.subtract(3, 'hour').from(now, { withoutSuffix: true }) // → '3 hours'
+```
+
+<Callout type="warn" title="Display only">
+Relative time is text for people. Never store it: store `toISOString()` and format when you display.
+</Callout>

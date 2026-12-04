@@ -1,0 +1,26 @@
+---
+icon: Bug
+title: Errors and invalid input
+description: What throws, and what returns an invalid value instead.
+---
+
+Bad dates don't throw; bad settings do.
+
+| Situation | What happens |
+|---|---|
+| Unparseable or impossible date (`'hello'`, `'2026-02-30'`, `null`) | invalid value: `isValid()` is `false`, `format()` gives `'Invalid Date'`, `toJSON()` gives `null`, math stays invalid |
+| Unknown zone, unit or locale | `RangeError` |
+| Invalid duration string, rule option or cron expression | `RangeError` with the reason |
+| `all()` on a schedule that never ends, without `limit` | `RangeError` |
+| A schedule that can never match (Feb 30) | queries return nothing instead of running forever |
+
+```js
+import { neram } from 'neramjs'
+
+neram('2026-02-30').isValid() // → false
+neram('nope').format()        // → 'Invalid Date'
+neram('nope').toJSON()        // → null
+```
+
+Check user input with `isValid()` before you store it. Catch `RangeError` where zones, locales or rules come
+from users or from data.

@@ -1,0 +1,42 @@
+---
+icon: Migrate
+title: Coming from Day.js
+description: What to change when moving from Day.js, and what behaves differently.
+---
+
+Replace `import dayjs from 'dayjs'` with `import { neram } from 'neramjs'` and remove the plugin imports and
+`dayjs.extend(...)` calls: those features are built in.
+
+```diff
+- import dayjs from 'dayjs'
+- import utc from 'dayjs/plugin/utc'
+- import timezone from 'dayjs/plugin/timezone'
+- import relativeTime from 'dayjs/plugin/relativeTime'
+- dayjs.extend(utc)
+- dayjs.extend(timezone)
+- dayjs.extend(relativeTime)
++ import { neram } from 'neramjs'
+
+- dayjs.tz('2026-12-04 10:00', 'Asia/Tokyo').fromNow()
++ neram.tz('2026-12-04 10:00', 'Asia/Tokyo').fromNow()
+```
+
+## Differences to check
+
+| | Day.js | neramjs |
+|---|---|---|
+| Impossible dates (`'2026-02-30'`) | roll over to March 2 | invalid |
+| Time zones | `.tz()` with the utc and timezone plugins | `.tz()` built in |
+| Locales | import each locale file | pass any locale name |
+| Relative time | "a few seconds ago" | "10 seconds ago", "now" |
+| Setting the year on Feb 29 | rolls to Mar 1 | stays in Feb (28th) |
+| `weekStart` | from the locale file | from the locale's region, or `neram.config({ weekStart })` |
+| Module format | CommonJS, ESM, script tag | CommonJS, ESM, script tag (same `require()` shape) |
+
+## Built in, no plugin needed
+
+utc, timezone, relativeTime, duration, customParseFormat, localizedFormat, advancedFormat, weekOfYear,
+isoWeek, quarterOfYear, dayOfYear, isBetween, isSameOrBefore, isSameOrAfter, isToday, isTomorrow,
+isYesterday, isLeapYear, minMax, calendar, localeData, toObject, toArray and objectSupport.
+
+Your own Day.js-style plugins still work through `neram.extend(plugin)`.

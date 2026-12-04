@@ -1,0 +1,79 @@
+---
+icon: Download
+title: Installation
+description: Install neramjs and choose the imports you need.
+---
+
+```bash
+npm i neramjs
+```
+
+## Imports
+
+```js
+import { neram } from 'neramjs'              // dates, time zones, locales, durations
+import { rrule, cron } from 'neramjs/recur' // recurring events and cron
+```
+
+`neramjs/recur` is a separate import, so apps that don't use it don't download it.
+
+| Import | Contents |
+|---|---|
+| `neramjs` | `neram`, `Neram`, `duration`, `Duration`, and the TypeScript types |
+| `neramjs/recur` | `rrule`, `cron`, `parseRRule`, `RRule`, `Cron` |
+| `neramjs/min` | single-file minified build of `neramjs`, for CDNs |
+| `neramjs/recur/min` | single-file minified build of `neramjs/recur` |
+| `neramjs/global` | script-tag build: sets `window.neram` |
+| `neramjs/recur/global` | script-tag build with `neram.recur` |
+
+`neram` is also the default export, so `import neram from 'neramjs'` works too.
+
+## CommonJS
+
+`require('neramjs')` returns the `neram` function itself, as `require('dayjs')` does:
+
+```cjs
+const neram = require('neramjs')
+const { rrule, cron } = require('neramjs/recur')
+
+neram.utc('2026-12-04').add(1, 'day').format('YYYY-MM-DD') // '2026-12-05'
+```
+
+Destructuring works too: `const { neram, duration } = require('neramjs')`. TypeScript types cover both
+`import` and `require`. `require()` and `import` load separate copies, as with Day.js, so a plugin added with
+`neram.extend` in one is not seen by the other: use one module system per app.
+
+## Script tag
+
+```html
+<script src="https://unpkg.com/neramjs"></script>
+<script>
+  neram().tz('Asia/Kolkata').format('LLLL')
+</script>
+```
+
+`neramjs/global` sets `window.neram`. `neramjs/recur/global` (`neram.recur.global.js`) also adds
+`neram.recur.rrule` and `neram.recur.cron`.
+
+## Requirements
+
+- **Node** 20.19 or newer.
+- **Browsers:** current Chrome, Edge, Firefox and Safari.
+- ESM and CommonJS, with TypeScript types. Zero dependencies: names and localized formats come from the runtime's `Intl`.
+
+## Recommended setup
+
+On the server, set UTC as the default zone so code that forgets a zone behaves the same on every machine.
+In the browser, detect the user's zone once and save it on their profile.
+
+```js
+import { neram } from 'neramjs'
+
+// server
+neram.config({ zone: 'UTC' })
+
+// browser
+const userTz = neram.guess() // e.g. 'Asia/Kolkata'
+```
+
+See [Backend and frontend](/docs/backend-and-frontend) for why.

@@ -1,0 +1,59 @@
+---
+icon: Server
+title: Backend and frontend
+description: Get the same results in Node and in browsers.
+---
+
+neramjs runs unchanged on Node and in browsers.
+
+## Always the same
+
+neramjs computes these itself, so they are identical everywhere:
+
+- instants, ISO strings and epoch values, date math, time-zone conversion
+- numeric formats such as `YYYY-MM-DD HH:mm`
+- recurrence and cron results
+- week rules (first day of week, weekend, week numbers), from a built-in Unicode CLDR 48 table
+- zone names: old names some runtimes report, like `Asia/Calcutta`, become `Asia/Kolkata`
+
+## Can differ
+
+Two things come from the runtime:
+
+- **Wording of localized text** (`LL`, month names in other languages, `fromNow()`), which changes slightly
+  between browser and Node versions. neramjs replaces the invisible Unicode spaces that `Intl` inserts with
+  normal spaces so strings compare equal. Turn this off with `neram.config({ normalizeSpaces: false })`.
+- **Time-zone rules.** When a country changes its daylight-saving rules, an outdated runtime gets future times
+  wrong. Day.js and Temporal share this. Keep Node updated; browsers update themselves.
+
+## Recommended setup
+
+```js
+import { neram } from 'neramjs'
+
+// server: code that forgets a zone behaves the same on every machine
+neram.config({ zone: 'UTC' })
+
+// browser: detect the user's zone once and save it on their profile
+const userTz = neram.guess() // e.g. 'Asia/Kolkata'
+```
+
+Then:
+
+<Steps>
+<Step>
+Pass `user.tz` or `event.tz` explicitly everywhere.
+</Step>
+<Step>
+Store machine formats only: `toISOString()`, `valueOf()`, or `toZonedISOString()`.
+</Step>
+<Step>
+Expand recurring events on the server, and generate human-readable text in the browser.
+</Step>
+</Steps>
+
+## When something differs
+
+Log `neram.environment()` on both. It reports the Unicode and time-zone data versions, the zone and locale, and
+which `Intl` features exist. Runtimes without newer `Intl` features (some React Native engines) still work, with
+English fallbacks for relative time and durations.

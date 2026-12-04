@@ -1,0 +1,63 @@
+name: Docs
+
+# Builds the docs site in website/ on every push and pull request, checks every code example in the docs
+# against the library source, and publishes main to GitHub Pages.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and check docs
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+      # Every ```js block in content/docs runs against ../src; `// → value` comments are assertions.
+      - run: npm run check:examples
+      - run: npm run types:check
+      - run: npm run build
+        env:
+          # GitHub Pages serves project sites under /<repo>
+          NEXT_PUBLIC_BASE_PATH: /neramjs
+          NEXT_PUBLIC_SITE_URL: https://varksh05.github.io/neramjs
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/out
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

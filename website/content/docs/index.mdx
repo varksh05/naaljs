@@ -1,0 +1,39 @@
+---
+icon: Book
+title: Introduction
+description: A date library for JavaScript and TypeScript with real time zones, every language, and recurring events.
+---
+
+neramjs uses the same API as Day.js, with time zones, every language, relative time, durations, strict parsing
+and business days built in. *neram (நேரம்) means "time" in Tamil.*
+
+```bash
+npm i neramjs
+```
+
+```js
+import { neram } from 'neramjs'
+
+neram('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A') // → 'Friday, 4 Dec 2026 2:30 PM'
+```
+
+## Why neramjs
+
+- **One import.** Time zones, all languages, relative time ("3 hours ago"), durations, strict parsing and
+  business days are built in. No plugins, no locale files, no dependencies.
+- **Recurring events and cron.** `neramjs/recur` expands calendar repeat rules (RFC 5545, as used by Google
+  Calendar and Outlook) and cron expressions in any time zone.
+- **Same answer on server and browser.** What you store and calculate never depends on the runtime.
+- **Fast.** Faster than Day.js on every common operation measured, and hundreds of times faster for time zones.
+- **Small.** About 13 KB gzipped, or 20 KB with `neramjs/recur`. ESM with TypeScript types.
+
+Every example in these docs is run against the library, so the outputs shown after `// →` are real.
+
+## Where to start
+
+<Cards>
+  <Card icon={<Icon name="Alert" />} title="Rules to know" href="/docs/rules" description="Ten rules that prevent most date bugs. Read these first." />
+  <Card icon={<Icon name="TimeZone" />} title="Time zones" href="/docs/time-zones" description="Show, save and convert times in any zone." />
+  <Card icon={<Icon name="Repeat" />} title="Recurring events" href="/docs/recurrence" description="Repeat rules for calendars, stored in your database." />
+  <Card icon={<Icon name="Migrate" />} title="Coming from Day.js" href="/docs/migrating-from-dayjs" description="What to change, and what behaves differently." />
+</Cards>

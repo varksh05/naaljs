@@ -1,0 +1,32 @@
+---
+icon: Book
+title: Conventions and limitations
+description: How neramjs handles month ends, fractional amounts, invalid input and settings, and what it does not do.
+---
+
+**Conventions** (tested in the repository's `test/edge-cases.test.ts`):
+
+- **Month ends clamp:** Jan 31 + 1 month is Feb 28 (Feb 29 in leap years); Feb 29 + 1 year is Feb 28.
+  Adding months one at a time can differ from adding them at once (Jan 31 → Feb 28 → Mar 28, but Jan 31 + 2 months → Mar 31).
+- **Fractional amounts:** calendar units (day, week, month, quarter, year) round half away from zero, so
+  `add(1.5, 'month')` is +2 and `subtract(1.5, 'month')` is −2. Hour, minute, second and millisecond amounts are exact.
+- **Setters roll over** like `Date` (`month(13)` is February next year), but **parsing never does**:
+  `'2026-02-30'`, `{ year: 2026, month: 12 }` and `[2026, 1, 31]` are invalid.
+- **Invalid values:** math stays invalid, `format()` gives `'Invalid Date'`, `toJSON()` gives `null`,
+  `diff()` gives `NaN`, and `toISOString()` throws `RangeError` (like `Date`), so an invalid date is never stored as text.
+  Durations work the same way: `neram.duration(NaN).isValid()` is `false`.
+- **Validated settings** throw `RangeError`: unknown zones or units, offsets beyond ±23:59, `range()` steps that are
+  zero, negative, not a number or fractional for calendar units, business-day counts that are not whole numbers,
+  weekends outside 0–6, invalid holidays, misspelled rule options, `count` with `until`, and query counts or limits
+  that are not whole numbers.
+- `neram.range()` returns at most 100,000 dates; past that it throws instead of cutting the list short (raise it with `{ limit }`).
+
+**Limitations:**
+
+- Gregorian calendar only, millisecond precision (extra fractional digits are dropped), leap seconds read as :59.
+- Time-zone rules and localized wording come from the runtime's `Intl` (see [Backend and frontend](/docs/backend-and-frontend)).
+- `require()` and `import` load separate copies (as with Day.js), so a plugin added through `neram.extend` in one
+  is not seen by the other. Use one module system per app.
+- `neramjs/min` and `neramjs/recur/min` are separate single-file builds that each contain their own copy of the core:
+  load one, not both. The normal imports share one copy.
+- One RRULE per rule (no EXRULE or RSCALE). Cron has no `@reboot`, year field or Jenkins `H`.

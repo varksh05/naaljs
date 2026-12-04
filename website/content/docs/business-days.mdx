@@ -1,0 +1,34 @@
+---
+icon: Briefcase
+title: Business days
+description: Skip weekends and holidays, with weekends that follow the locale.
+---
+
+The weekend follows the locale: Saturday–Sunday by default, Friday–Saturday for `ar-SA`, Sunday only for `hi-IN`.
+
+```js
+import { neram } from 'neramjs'
+
+const friday = neram.utc('2026-12-04')
+
+friday.addBusinessDays(1).format('ddd D MMM')                                // → 'Mon 7 Dec'
+friday.addBusinessDays(3, { holidays: ['2026-12-08'] }).format('ddd D MMM')  // → 'Thu 10 Dec'
+friday.businessDaysUntil('2026-12-31', { holidays: ['2026-12-25'] })         // → 18
+friday.locale('ar-SA').isWeekend()                                           // → true
+```
+
+| Method | Notes |
+|---|---|
+| `isWeekend()` | by the locale's weekend |
+| `isBusinessDay({ holidays })` | not a weekend and not a holiday |
+| `addBusinessDays(n, { holidays, weekend })` | |
+| `subtractBusinessDays(n, { holidays, weekend })` | |
+| `businessDaysUntil(x, { holidays, weekend })` | count of business days |
+
+`holidays` is a list of dates. `weekend` overrides the locale's weekend, as weekday numbers (0 = Sunday).
+
+```js
+import { neram } from 'neramjs'
+
+neram.utc('2026-12-04').addBusinessDays(1, { weekend: [0] }).format('ddd D MMM') // → 'Sat 5 Dec'
+```

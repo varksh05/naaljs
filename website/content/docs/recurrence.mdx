@@ -1,0 +1,79 @@
+---
+icon: Repeat
+title: Repeating events
+description: Create calendar repeat rules (RFC 5545) in any time zone and list their dates.
+---
+
+```js
+import { rrule, cron } from 'neramjs/recur'
+```
+
+`neramjs/recur` is a separate import, so apps that don't use it don't download it. Repeat rules follow
+RFC 5545, the standard used by Google Calendar, Outlook and iCalendar files.
+
+## Create a rule and list its dates
+
+```js
+import { rrule } from 'neramjs/recur'
+
+const standup = rrule({
+  freq: 'weekly',
+  byDay: ['MO', 'WE', 'FR'],
+  dtstart: '2026-12-07 09:00',    // first occurrence, a wall time in tz
+  tz: 'Asia/Kolkata',             // the event's zone: 9:00 stays 9:00 there
+  until: '2027-06-30',            // optional end (inclusive); or count: 20
+  exdate: ['2026-12-25 09:00'],   // optional cancelled occurrences
+})
+
+standup.between('2026-12-21', '2026-12-31', { as: 'local' })
+// → ['2026-12-21T09:00:00', '2026-12-23T09:00:00', '2026-12-28T09:00:00', '2026-12-30T09:00:00']
+
+standup.after('2026-12-07 09:00', { as: 'iso' }) // → '2026-12-09T03:30:00.000Z'
+standup.toText() // → 'every week on Monday, Wednesday, and Friday at 9:00 AM until June 30, 2027'
+```
+
+<Callout title="Months are 1–12 here">
+In repeat rules and cron, months are 1–12 (`byMonth: 12`), as in their standards. Everywhere else in neramjs
+they are 0–11.
+</Callout>
+
+## Common rule shapes
+
+```js
+import { rrule } from 'neramjs/recur'
+
+const tz = 'UTC'
+const first = (r) => r.all({ limit: 3, as: (d) => d.format('ddd YYYY-MM-DD') })
+
+first(rrule({ freq: 'monthly', byDay: '1MO', dtstart: '2027-01-01 10:00', tz }))   // → ['Mon 2027-01-04', 'Mon 2027-02-01', 'Mon 2027-03-01']
+first(rrule({ freq: 'monthly', byDay: '-1FR', dtstart: '2027-01-01 10:00', tz }))  // → ['Fri 2027-01-29', 'Fri 2027-02-26', 'Fri 2027-03-26']
+first(rrule({ freq: 'monthly', byMonthDay: -1, dtstart: '2027-01-01 10:00', tz })) // → ['Sun 2027-01-31', 'Sun 2027-02-28', 'Wed 2027-03-31']
+first(rrule({ freq: 'monthly', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], bySetPos: -1, dtstart: '2027-01-01 10:00', tz })) // → ['Fri 2027-01-29', 'Fri 2027-02-26', 'Wed 2027-03-31']
+first(rrule({ freq: 'weekly', interval: 2, byDay: 'TU', dtstart: '2027-01-05 10:00', tz }))  // → ['Tue 2027-01-05', 'Tue 2027-01-19', 'Tue 2027-02-02']
+first(rrule({ freq: 'yearly', byMonth: 11, byDay: '4TH', dtstart: '2026-01-01 10:00', tz }))  // → ['Thu 2026-11-26', 'Thu 2027-11-25', 'Thu 2028-11-23']
+first(rrule({ freq: 'daily', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], count: 3, dtstart: '2026-12-04 10:00', tz })) // → ['Fri 2026-12-04', 'Mon 2026-12-07', 'Tue 2026-12-08']
+first(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz }))         // → ['Fri 2026-12-25', 'Sat 2027-12-25', 'Mon 2028-12-25']
+```
+
+| Rule | Meaning |
+|---|---|
+| `freq: 'monthly', byDay: '1MO'` | first Monday of every month |
+| `freq: 'monthly', byDay: '-1FR'` | last Friday of every month |
+| `freq: 'monthly', byMonthDay: -1` | last day of every month |
+| `byDay: [weekdays], bySetPos: -1` | last weekday of every month |
+| `freq: 'weekly', interval: 2` | every other week |
+| `freq: 'yearly', byMonth: 11, byDay: '4TH'` | fourth Thursday of November |
+| `allDay: true` | occurrences are dates, not times |
+
+## Tricky dates
+
+- **Impossible dates are skipped:** "monthly on the 31st" skips short months; Feb 29 occurs only in leap years.
+- **Daylight saving:** the clock time stays fixed in the event's zone. A time that doesn't exist that day
+  (02:30 when clocks jump forward) moves forward to 03:30. A time that happens twice runs once.
+- **The start date** counts as an occurrence only when it matches the rule. Set `dtstart` to the first real
+  occurrence. With `interval`, the cycle counts from the week (or month) containing `dtstart`: "every 2 weeks on
+  Tuesday" starting on Friday 1 Jan 2027 first occurs on Tue 12 Jan, because the Tuesday of the starting week has
+  already passed.
+- **`count`** counts occurrences before cancelled dates (`exdate`) are removed, as the standard requires.
+
+See [Recurrence API](/docs/recur-api) for every option and query.

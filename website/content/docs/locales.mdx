@@ -1,0 +1,63 @@
+---
+icon: Translate
+title: Locales
+description: Show dates in any language the runtime supports, with no locale files to load.
+---
+
+## Format in another language
+
+```js
+import { neram } from 'neramjs'
+
+const d = neram.utc('2026-12-04 14:30')
+
+d.locale('ta').format('dddd, D MMMM YYYY') // → 'வெள்ளி, 4 டிசம்பர் 2026'
+d.locale('de').format('LLLL')              // → 'Freitag, 4. Dezember 2026 um 14:30'
+d.locale('ja').format('LL')                // → '2026年12月4日'
+d.locale('en-GB').format('L')              // → '04/12/2026'
+d.locale('en-GB').startOf('week').format('dddd') // → 'Monday'
+
+neram.locale('fr') // set the default for new values
+neram.locale('en')
+```
+
+The week start and the weekend come from the locale's region: Monday for `en-GB`, Sunday for `en-US`,
+Saturday for `ar-EG`. These rules come from a built-in Unicode CLDR table, so they are the same on every runtime.
+Override the week start with `neram.config({ weekStart: 1 })` or `d.weekStart(1)`.
+
+## Month and weekday names
+
+`localeData()` works as in Day.js. Call a list method with no argument for every name, or pass a date for that
+date's name.
+
+```js
+import { neram } from 'neramjs'
+
+const ld = neram.localeData()          // the default locale; or neram.localeData('de')
+ld.firstDayOfWeek()                   // → 0
+ld.months().slice(0, 3)               // → ['January', 'February', 'March']
+ld.weekdaysMin()                      // → ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+
+const d = neram.utc('2026-12-04').locale('fr')
+d.localeData().firstDayOfWeek()       // → 1
+d.localeData().months(d)              // → 'décembre'
+d.localeData().weekdaysShort(d)       // → 'ven'
+neram.localeData('ar-SA').week()       // → { firstDay: 0, minimalDays: 1, weekend: [5, 6] }
+```
+
+| Method | Returns |
+|---|---|
+| `months()` `monthsShort()` | 12 names, January first; with a date, that date's month |
+| `weekdays()` `weekdaysShort()` `weekdaysMin()` | 7 names, Sunday first; with a date, that date's weekday |
+| `firstDayOfWeek()` | 0 (Sunday) to 6 (Saturday) |
+| `meridiem(hour, minute?, isLowercase?)` | `'AM'` or `'PM'` in the locale |
+| `ordinal(n)` | `'1st'` in English, `'1.'` elsewhere |
+| `week()` | `{ firstDay, minimalDays, weekend }` |
+
+The lists are copies, so changing one doesn't affect formatting. A date passed in is read in its own time zone.
+
+## Server and browser
+
+Names come from the runtime's `Intl`, so their exact wording can change slightly between browser and Node
+versions. neramjs replaces the invisible Unicode spaces that `Intl` inserts with normal spaces so strings compare
+equal. See [Backend and frontend](/docs/backend-and-frontend).

@@ -1,0 +1,31 @@
+---
+icon: Text
+title: Format tokens
+description: Tokens for format() and for parsing custom formats.
+---
+
+```js
+import { neram } from 'neramjs'
+
+neram.utc('2026-12-04 09:05:03').format('dddd, Do MMMM YYYY [at] h:mm A') // → 'Friday, 4th December 2026 at 9:05 AM'
+neram.utc('2026-12-04 09:05:03').format('[Today is] dddd')                // → 'Today is Friday'
+```
+
+Examples below are for Friday 4 December 2026, 09:05:03.007.
+
+| Token | Output | Token | Output |
+|---|---|---|---|
+| `YYYY` `YY` | `2026` `26` | `H` `HH` | `9` `09` (24-hour) |
+| `M` `MM` | `12` `12` | `h` `hh` | `9` `09` (12-hour) |
+| `MMM` `MMMM` | `Dec` `December` | `k` `kk` | `9` `09` (1–24) |
+| `D` `DD` `Do` | `4` `04` `4th` | `m` `mm` | `5` `05` |
+| `d` `dd` `ddd` `dddd` | `5` `Fr` `Fri` `Friday` | `s` `ss` | `3` `03` |
+| `E` | `5` (ISO weekday) | `SSS` | `007` (up to 9 `S`) |
+| `DDD` `DDDD` | `338` (day of year) | `A` `a` | `AM` `am` |
+| `Q` `Qo` | `4` `4th` | `Z` `ZZ` | `+05:30` `+0530` |
+| `W` `WW` `GGGG` | ISO week `49` `49`, year `2026` | `z` `zzz` | `GMT+5:30`, `India Standard Time` |
+| `w` `ww` `gggg` | locale week and year | `X` `x` | epoch seconds, ms |
+| `LT` `LTS` | `9:05 AM` `9:05:03 AM` | `L` `LL` | `12/04/2026` `December 4, 2026` |
+| `LLL` `LLLL` | with time, with weekday | `l` `ll` `lll` `llll` | shorter forms |
+
+Text in `[brackets]` is printed as is. The `L` tokens follow the locale, so `L` is `04/12/2026` in `en-GB`.

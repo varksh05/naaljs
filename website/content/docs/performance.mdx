@@ -1,0 +1,34 @@
+---
+icon: Speed
+title: Performance
+description: How neramjs compares with Day.js, and where the speed comes from.
+---
+
+Operations per second, measured with `npm i --no-save dayjs && npm run bench` in the neramjs repository on an Apple M4 with Node 24
+(Day.js 1.11 with its utc and timezone plugins). Higher is better; your numbers will vary, but the ratios hold.
+
+| Operation | neramjs | Day.js | |
+|---|---|---|---|
+| parse an ISO string | 19.0M | 6.3M | 3× |
+| `format('YYYY-MM-DD HH:mm:ss')` | 4.3M | 0.9M | 4.5× |
+| `add(1, 'day')` | 16.3M | 2.2M | 7.5× |
+| `startOf('month')` | 9.5M | 5.9M | 1.6× |
+| `diff(x, 'day')` (including parsing `x`) | 3.1M | 2.8M | 1.1× |
+| convert to a time zone | 13.5M | 0.04M | 365× |
+| parse a wall time in a time zone | 4.6M | 0.14M | 33× |
+| in a time zone: `add(1, 'day')` and format | 2.1M | 0.6M | 3.4× |
+| in a time zone: `startOf('day')` | 4.4M | 0.03M | 138× |
+
+Recurrence: a month view of a weekly event takes about 9 µs, a year of daily occurrences about 0.2 ms,
+and the next 20 runs of a cron job about 0.17 ms.
+
+## Where the speed comes from
+
+- Time-zone offsets are cached per day, and computed exactly on days when the clocks change.
+- Common ISO strings use a hand-written parser.
+- Format strings are compiled once and reused.
+- Calendar maths uses integer formulas instead of creating `Date` objects.
+
+## Size
+
+About 13 KB gzipped for `neramjs`, or 20 KB with `neramjs/recur`, with no dependencies and no locale files.

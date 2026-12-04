@@ -82,6 +82,7 @@ for (const [i, b] of blocks.entries()) {
 }
 
 test('README examples actually assert something', () => {
-  assert.ok(blocks.length >= 15, `found ${blocks.length} blocks`)
-  assert.ok(checks >= 70, `only ${checks} checks ran`)
+  // The README is short and links to the docs; the docs examples are checked by website/scripts/check-examples.mjs.
+  assert.ok(blocks.length >= 4, `found ${blocks.length} blocks`)
+  assert.ok(checks >= 8, `only ${checks} checks ran`)
 })

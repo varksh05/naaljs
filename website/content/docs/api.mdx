@@ -1,0 +1,120 @@
+---
+icon: Api
+title: API reference
+description: Every method on neramjs values and the neram function.
+---
+
+`d` is a neramjs value. Methods that change a date return a new value.
+
+## Create
+
+| Call | Result |
+|---|---|
+| `neram()` | now |
+| `neram('2026-12-04')` | midnight in the default zone |
+| `neram('2026-12-04T10:30:00Z')`, `neram('…+05:30')` | that exact instant |
+| `neram('2026-12-04T10:30[Asia/Tokyo]')` | wall time in that zone (RFC 9557) |
+| `neram(input, { zone: 'Asia/Tokyo' })` | read `input` in that zone |
+| `neram.tz('2026-12-04 10:30', 'Asia/Tokyo')` | same as above |
+| `neram.utc('2026-12-04 10:30')` | read as UTC |
+| `neram('04/12/2026', 'DD/MM/YYYY')` | custom format; add `true` for strict |
+| `neram(1796389200000)` / `neram.unix(1796389200)` | from epoch ms / seconds |
+| `neram(new Date())`, `neram(otherNeram)` | from another date |
+| `neram({ year: 2026, month: 11, date: 4, hour: 9 })` | from fields (month 0–11) |
+| `neram([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
+| `neram(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
+
+Options object: `{ format, strict, locale, zone, utc, weekStart }`.
+
+## Read and change parts
+
+| Method | Notes |
+|---|---|
+| `year()` `month()` `date()` `day()` `hour()` `minute()` `second()` `millisecond()` | no argument reads, one argument returns a changed copy |
+| `quarter()` `dayOfYear()` `isoWeekday()` `weekday()` | read or set |
+| `week()` `weekYear()` | locale week number |
+| `isoWeek()` `isoWeekYear()` `isoWeeksInYear()` | ISO 8601 weeks |
+| `get(unit)` / `set(unit, value)` / `set({ year, month, … })` | generic forms |
+| `daysInMonth()` `isLeapYear()` | |
+
+Setting a month or year keeps the day inside the month: Mar 31 with `month(1)` gives Feb 28.
+
+## Calculate
+
+| Method | Notes |
+|---|---|
+| `add(n, unit)`, `subtract(n, unit)` | units: `year quarter month week day hour minute second millisecond` (plural and short forms like `'days'`, `'d'`, `'h'` work) |
+| `add({ months: 1, hours: 2 })`, `add('P1DT2H')`, `add(duration)` | several units at once |
+| `startOf(unit)`, `endOf(unit)` | also `'isoWeek'`; `'week'` follows the locale |
+| `round(unit)` | nearest boundary |
+| `clamp(min, max)` | keep within a range |
+
+## Compare
+
+| Method | Notes |
+|---|---|
+| `isBefore(x, unit?)` `isAfter(x, unit?)` `isSame(x, unit?)` | optional granularity: `isSame(x, 'day')` |
+| `isSameOrBefore` `isSameOrAfter` | |
+| `isBetween(a, b, unit?, '()')` | `'[]'`, `'[)'`, `'(]'` for inclusive ends |
+| `isToday()` `isTomorrow()` `isYesterday()` `isPast()` `isFuture()` | relative to now |
+| `diff(x, unit?, float?)` | truncated unless `float` is true |
+| `durationTo(x)` | exact calendar difference as a Duration |
+| `neram.min(...)` `neram.max(...)` `neram.sort([...])` | invalid dates are ignored |
+| `neram.range(start, end, { unit, step, exclusive })` | list of dates |
+
+## Time zones
+
+| Method | Notes |
+|---|---|
+| `tz(zone, keepLocalTime?)` | same instant in another zone, or same wall time if `keepLocalTime` |
+| `utc()` `local()` | shortcuts |
+| `timezone()` | zone name, e.g. `'Asia/Kolkata'` |
+| `utcOffset()` / `utcOffset('+05:30')` | minutes from UTC / switch to a fixed offset |
+| `isDST()` `isUTC()` `isLocal()` | |
+| `neram.guess()` | the runtime's zone |
+| `neram.zones()` | every zone the runtime knows |
+
+Zones can be IANA names (`'Europe/Paris'`), `'UTC'`, or fixed offsets (`'+05:30'`).
+
+## Output
+
+| Method | Example result |
+|---|---|
+| `format()` | `'2026-12-04T14:30:00+05:30'` |
+| `format('YYYY-MM-DD HH:mm')` | `'2026-12-04 14:30'` |
+| `toISOString()` | `'2026-12-04T09:00:00.000Z'` |
+| `toZonedISOString()` | `'2026-12-04T14:30:00+05:30[Asia/Kolkata]'` |
+| `valueOf()` / `unix()` | epoch ms / seconds |
+| `toDate()` | `Date` |
+| `toObject()` / `toArray()` | `{ year, month, date, … }` / `[2026, 11, 4, …]` |
+| `toLocaleString(intlOptions?, locale?)` | any `Intl.DateTimeFormat` options |
+| `from(x)` `to(x)` `fromNow()` `toNow()` | relative time; options `{ style, numeric, locale, withoutSuffix }` |
+| `calendar(reference?)` | `'Tomorrow at 9:00 AM'` |
+| `toTemporal()` | `Temporal.ZonedDateTime`, where available |
+| `JSON.stringify(d)` | ISO string, or `null` when invalid |
+
+Format tokens are listed in [Format tokens](/docs/format-tokens).
+
+## Business days
+
+`isWeekend()`, `isBusinessDay({ holidays })`, `addBusinessDays(n, { holidays, weekend })`,
+`subtractBusinessDays(n, …)`, `businessDaysUntil(x, …)`. See [Business days](/docs/business-days).
+
+## Locale
+
+| Method | Notes |
+|---|---|
+| `locale()` / `locale('de')` | read, or a copy in another locale |
+| `weekStart()` / `weekStart(1)` | read, or a copy with another first day of the week |
+| `localeData()` | names and week rules for this value's locale; see [Locales](/docs/locales) |
+
+## Settings
+
+| Call | Effect |
+|---|---|
+| `neram.config({ locale, zone, weekStart, normalizeSpaces })` | defaults for new values |
+| `neram.locale('ta')` | set the default locale |
+| `neram.localeData('ta')` | `months()` `monthsShort()` `weekdays()` `weekdaysShort()` `weekdaysMin()`, `firstDayOfWeek()`, `meridiem(h)`, `ordinal(n)`, `week()` |
+| `neram.environment()` | runtime data versions and features |
+| `neram.extend(plugin)` | Day.js-style plugin: `(option, NeramClass, neram) => void` |
+| `neram.isNeram(x)` `neram.isDuration(x)` | type checks |

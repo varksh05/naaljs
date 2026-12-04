@@ -1,0 +1,31 @@
+---
+icon: Timer
+title: Durations
+description: Lengths of time, with ISO 8601 parsing, arithmetic, formatting and localized text.
+---
+
+```js
+import { neram } from 'neramjs'
+
+neram.duration('PT1H30M').asMinutes()                  // → 90
+neram.duration(5025000).format('H[h] mm[m]')           // → '1h 23m'
+neram.duration(90, 'minutes').normalize().toISOString() // → 'PT1H30M'
+neram.duration({ hours: 2 }).humanize(true)            // → 'in 2 hours'
+neram.duration({ hours: 1, minutes: 30 }).toLocaleString('en') // → '1 hour, 30 minutes'
+```
+
+Create one with `neram.duration(90, 'minutes')`, `neram.duration({ hours: 1, minutes: 30 })`,
+`neram.duration('PT1H30M')` or `neram.duration(ms)`. `d.durationTo(other)` gives the exact calendar difference
+between two dates.
+
+| Method | Notes |
+|---|---|
+| `as(unit)`, `asMinutes()`, `asHours()`, `asDays()`… | total in one unit |
+| `hours`, `minutes`, … | each part |
+| `add()` `subtract()` `negate()` `abs()` | arithmetic |
+| `normalize()` | 90 min → 1 h 30 min |
+| `humanize(withSuffix?)` | `'2 hours'`, `'in 2 hours'` |
+| `format('HH:mm:ss')` | tokens `Y M D H HH m mm s ss SSS` |
+| `toISOString()` / `toLocaleString(locale, style?)` | `'PT1H30M'` / `'1 hour, 30 minutes'` |
+
+Durations can be added to dates: `d.add(neram.duration('PT2H'))`.
