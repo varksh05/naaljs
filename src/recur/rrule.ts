@@ -309,6 +309,9 @@ export class RRule extends Schedule {
       if (this.#movedFrom.has(start)) {
         throw new RangeError(`neram: two overrides move to ${this.#label(start)}`)
       }
+      if (this.#exdates.has(original)) {
+        throw new RangeError(`neram: ${this.#label(original)} is in exdate; an occurrence can be cancelled or moved, not both`)
+      }
       if (!this.#baseHas(original)) {
         throw new RangeError(`neram: override original ${this.#label(original)} is not an occurrence of the rule`)
       }
@@ -627,9 +630,12 @@ export class RRule extends Schedule {
     const lines = [this.#dateProp('DTSTART', [this.#dtMs]), `RRULE:${this.rruleString()}`]
     // RFC 5545 has no place inside a rule to link a moved occurrence to the one it replaces (that is a
     // separate VEVENT with RECURRENCE-ID), so a move is written as EXDATE + RDATE: the same dates.
-    // toJSON() keeps the link and the override's duration.
-    const rdates = [...new Set([...this.#rdates, ...this.#movedStarts])].sort((a, b) => a - b)
-    const exdates = [...new Set([...this.#exdates, ...this.#moves.keys()])].sort((a, b) => a - b)
+    // toJSON() keeps the link and the override's duration. EXDATE beats RDATE in RFC 5545, so a time that an
+    // occurrence moves onto (a cancelled slot, or another moved occurrence's old time in a swap) is left out of
+    // EXDATE; the rule then makes it once, as before.
+    const moved = new Set(this.#movedStarts)
+    const rdates = [...new Set([...this.#rdates, ...moved])].sort((a, b) => a - b)
+    const exdates = [...new Set([...this.#exdates, ...this.#moves.keys()])].filter((ms) => !moved.has(ms)).sort((a, b) => a - b)
     if (rdates.length) lines.push(this.#dateProp('RDATE', rdates))
     if (exdates.length) lines.push(this.#dateProp('EXDATE', exdates))
     return lines.join('\n')

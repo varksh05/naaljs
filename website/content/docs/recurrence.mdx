@@ -91,8 +91,10 @@ sync.between('2026-12-10', '2026-12-11', { as: 'record' })[0].original // → '2
 
 - The moved occurrence shows up in every query at its new time, even when that is before `dtstart` or after the end.
 - `count` still counts it at its original time, so the series keeps the same number of occurrences.
-- To cancel an occurrence, add it to `exdate`. An override can't move onto an occurrence that is still in place,
-  and each occurrence can be moved only once. Mistakes throw `RangeError`.
+- To cancel an occurrence, add it to `exdate`. An occurrence can be cancelled or moved, not both. It can move onto
+  a cancelled time, but not onto an occurrence that is still in place, and it can be moved only once. Mistakes
+  throw `RangeError`.
+- `start` is read in the rule's zone like `dtstart`, so a time that daylight saving skips moves forward.
 
 ## Tricky dates
 

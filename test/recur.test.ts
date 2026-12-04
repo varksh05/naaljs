@@ -309,12 +309,22 @@ describe('RRULE: moving single occurrences (overrides)', () => {
       ],
     })
     assert.deepEqual(swap.all(local), weekly().all(local))
+    assert.deepEqual(rrule(swap.toString()).all(local), weekly().all(local))
     const mixed = weekly({
       rdate: ['2026-12-03 18:00'],
       exdate: ['2026-12-15 10:00'],
       overrides: [{ original: '2026-12-03 18:00', start: '2026-12-04 18:00' }],
     })
     assert.deepEqual(mixed.all(local), ['2026-12-01T10:00:00', '2026-12-04T18:00:00', '2026-12-08T10:00:00', '2026-12-22T10:00:00'])
+  })
+
+  test('an occurrence can move onto a cancelled slot; the text form keeps it', () => {
+    const onto = weekly({ exdate: ['2026-12-15 10:00'], overrides: [{ original: '2026-12-08 10:00', start: '2026-12-15 10:00' }] })
+    assert.deepEqual(onto.all(local), ['2026-12-01T10:00:00', '2026-12-15T10:00:00', '2026-12-22T10:00:00'])
+    assert.equal(onto.between('2026-12-15', '2026-12-16', { as: 'record' })[0].original, '2026-12-08T04:30:00.000Z')
+    assert.doesNotMatch(onto.toString(), /^EXDATE.*20261215T100000/m)
+    assert.deepEqual(rrule(onto.toString()).all(local), onto.all(local))
+    assert.deepEqual(rrule(onto.toJSON()).all(local), onto.all(local))
   })
 
   test('the wall time is kept across DST, and all-day rules move by date', () => {
@@ -332,6 +342,12 @@ describe('RRULE: moving single occurrences (overrides)', () => {
       overrides: [{ original: '2027-12-25', start: '2027-12-26' }],
     })
     assert.deepEqual(birthday.all(local), ['2026-12-25', '2027-12-26'])
+    // a start in the spring-forward gap moves forward, as dtstart does
+    const gap = rrule({
+      freq: 'weekly', byDay: 'SA', dtstart: '2027-03-06 09:00', tz: NY, count: 2,
+      overrides: [{ original: '2027-03-13 09:00', start: '2027-03-14 02:30' }],
+    })
+    assert.equal(gap.all({ as: 'zoned' })[1], '2027-03-14T03:30:00-04:00[America/New_York]')
   })
 
   test('JSON keeps the override; RFC 5545 text keeps the same dates as EXDATE + RDATE', () => {
@@ -355,6 +371,10 @@ describe('RRULE: moving single occurrences (overrides)', () => {
   test('mistakes throw RangeError', () => {
     const bad = (overrides: unknown) => () => weekly({ overrides })
     assert.throws(bad([{ original: '2026-12-09 10:00', start: '2026-12-09 11:00' }]), /not an occurrence/)
+    assert.throws(
+      () => weekly({ exdate: ['2026-12-08 10:00'], overrides: [{ original: '2026-12-08 10:00', start: '2026-12-09 10:00' }] }),
+      /in exdate; an occurrence can be cancelled or moved, not both/,
+    )
     assert.throws(bad([{ original: '2026-12-08 10:00', start: '2026-12-15 10:00' }]), /already an occurrence/)
     assert.throws(bad([{ original: '2026-12-08 10:00' }]), /needs \{ original, start \}/)
     assert.throws(bad([{ original: '2026-12-08 10:00', start: 'soon' }]), RangeError)
