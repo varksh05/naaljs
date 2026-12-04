@@ -2,13 +2,14 @@
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
 
-/* neram means "day": a warm, sunrise primary colour. */
+/* neram means "day": a warm, sunrise primary colour, the same orange in light and dark mode. */
 @theme {
   --color-fd-primary: oklch(0.62 0.17 48);
 }
 
 .dark {
-  --color-fd-primary: oklch(0.8 0.15 70);
+  --color-fd-primary: oklch(0.62 0.17 48);
+  --color-fd-primary-foreground: hsl(0, 0%, 98%);
 }
 
 html {
