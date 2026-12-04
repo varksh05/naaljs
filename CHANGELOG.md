@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 — 2026-12-04
 
 - `disambiguation` option for wall times that daylight saving skips or repeats, with Temporal's four values:
   `'compatible'` (the default, unchanged), `'earlier'`, `'later'` and `'reject'` (an invalid date).
