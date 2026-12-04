@@ -1,6 +1,6 @@
 {
   "name": "neramjs",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Tiny, immutable, timezone-aware dates with a Day.js-compatible API, plus RFC 5545 recurrence rules and cron schedules in any time zone. Zero dependencies.",
   "keywords": [
     "date",
@@ -26,7 +26,7 @@
     "type": "git",
     "url": "git+https://github.com/varksh05/neramjs.git"
   },
-  "homepage": "https://varksh05.github.io/neramjs/",
+  "homepage": "https://neramjs-website.vercel.app/",
   "bugs": {
     "url": "https://github.com/varksh05/neramjs/issues"
   },

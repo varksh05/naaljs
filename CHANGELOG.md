@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 — 2026-12-04
+
+- The docs moved to https://neramjs-website.vercel.app; the README and the package homepage link there.
+  No code changes.
+
 ## 0.2.0 — 2026-12-04
 
 - `disambiguation` option for wall times that daylight saving skips or repeats, with Temporal's four values:

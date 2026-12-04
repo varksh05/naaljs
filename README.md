@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://varksh05.github.io/neramjs/">
+  <a href="https://neramjs-website.vercel.app/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/varksh05/neramjs/main/assets/logo-dark.svg">
       <img src="https://raw.githubusercontent.com/varksh05/neramjs/main/assets/logo-light.svg" alt="neramjs logo: the Tamil letter நே with an orange dot" height="96">
@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/varksh05/neramjs/ci.yml?branch=main&style=flat-square&label=tests" alt="Tests"></a>
-  <a href="https://varksh05.github.io/neramjs/"><img src="https://img.shields.io/badge/docs-varksh05.github.io%2Fneramjs-FF6A13?style=flat-square" alt="Docs"></a>
+  <a href="https://neramjs-website.vercel.app/"><img src="https://img.shields.io/badge/docs-neramjs--website.vercel.app-FF6A13?style=flat-square" alt="Docs"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="License"></a>
 </p>
 
@@ -39,9 +39,9 @@ neram('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A
 ### Documentation
 
 Guides, the full API and a playground to run code in your browser are at
-**[varksh05.github.io/neramjs](https://varksh05.github.io/neramjs/)**.
+**[neramjs-website.vercel.app](https://neramjs-website.vercel.app/)**.
 For AI agents, the docs are also available as plain text:
-[llms.txt](https://varksh05.github.io/neramjs/llms.txt) and [llms-full.txt](https://varksh05.github.io/neramjs/llms-full.txt).
+[llms.txt](https://neramjs-website.vercel.app/llms.txt) and [llms-full.txt](https://neramjs-website.vercel.app/llms-full.txt).
 
 ### Installation
 
@@ -57,7 +57,7 @@ const neram = require('neramjs') // CommonJS works too
 <script src="https://unpkg.com/neramjs"></script> <!-- window.neram -->
 ```
 
-📚 [Installation guide](https://varksh05.github.io/neramjs/docs/installation/)
+📚 [Installation guide](https://neramjs-website.vercel.app/docs/installation/)
 
 ### API
 
@@ -74,7 +74,7 @@ d.subtract(3, 'hour').from(d)                           // → '3 hours ago'
 d.locale('ta').format('dddd, D MMMM YYYY')              // → 'வெள்ளி, 4 டிசம்பர் 2026'
 ```
 
-📚 [API reference](https://varksh05.github.io/neramjs/docs/api/)
+📚 [API reference](https://neramjs-website.vercel.app/docs/api/)
 
 ### Time zones
 
@@ -87,7 +87,7 @@ neram('2026-12-04T09:00:00.000Z').tz('America/New_York').format('ddd, MMM D [at]
 neram.tz('2026-12-04 18:30', 'Asia/Kolkata').toISOString()                                // → '2026-12-04T13:00:00.000Z'
 ```
 
-📚 [Time zones](https://varksh05.github.io/neramjs/docs/time-zones/)
+📚 [Time zones](https://neramjs-website.vercel.app/docs/time-zones/)
 
 ### Recurring events and cron
 
@@ -100,18 +100,18 @@ standup.take(2, { from: '2026-12-01', as: 'local' }) // → ['2026-12-07T09:00:0
 cron('0 9 * * MON-FRI', { tz: 'Asia/Kolkata' }).after('2026-12-04 10:00', { as: 'iso' }) // → '2026-12-07T03:30:00.000Z'
 ```
 
-📚 [Recurring events](https://varksh05.github.io/neramjs/docs/recurrence/) ·
-[Cron](https://varksh05.github.io/neramjs/docs/cron/) ·
-[Storing rules in a database](https://varksh05.github.io/neramjs/docs/storing-rules/)
+📚 [Recurring events](https://neramjs-website.vercel.app/docs/recurrence/) ·
+[Cron](https://neramjs-website.vercel.app/docs/cron/) ·
+[Storing rules in a database](https://neramjs-website.vercel.app/docs/storing-rules/)
 
 ### More
 
-📚 [Compared with other libraries](https://varksh05.github.io/neramjs/docs/comparison/) ·
-[Performance](https://varksh05.github.io/neramjs/docs/performance/)
+📚 [Compared with other libraries](https://neramjs-website.vercel.app/docs/comparison/) ·
+[Performance](https://neramjs-website.vercel.app/docs/performance/)
 
 ## Playground
 
-Try neramjs without installing it: **[open the playground](https://varksh05.github.io/neramjs/playground/)**.
+Try neramjs without installing it: **[open the playground](https://neramjs-website.vercel.app/playground/)**.
 
 ## Contributing
 
