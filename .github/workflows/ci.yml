@@ -20,7 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # No macOS: its runners are scarce and jobs waited until cancelled. Dates come from Node's own Intl,
+        # so Linux covers the same answers; Windows stays for path and line-ending differences.
+        os: [ubuntu-latest, windows-latest]
         # 20.19 is the lowest version in "engines"; keep it in sync with package.json.
         node: ['20.19', '22', '24']
     steps:
