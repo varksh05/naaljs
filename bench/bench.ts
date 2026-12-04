@@ -1,15 +1,24 @@
 /**
- * Micro-benchmarks for common operations, with Day.js for reference.
+ * Micro-benchmarks for common operations.
  * Run: npm run bench   (results vary by machine; compare relative numbers)
+ *
+ * Day.js is not a dependency. To add a Day.js column for comparison:
+ *   npm i --no-save dayjs && npm run bench
  */
-import dayjs from 'dayjs'
-import utc from 'dayjs/plugin/utc.js'
-import timezone from 'dayjs/plugin/timezone.js'
 import { neram } from '../src/index.ts'
 import { rrule, cron } from '../src/recur/index.ts'
 
-dayjs.extend(utc)
-dayjs.extend(timezone)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any
+let dayjs: Any
+try {
+  const load = async (name: string) => ((await import(name)) as { default: Any }).default
+  dayjs = await load('dayjs')
+  dayjs.extend(await load('dayjs/plugin/utc.js'))
+  dayjs.extend(await load('dayjs/plugin/timezone.js'))
+} catch {
+  console.log('Day.js is not installed, so there is no comparison column (npm i --no-save dayjs to add it).\n')
+}
 
 function bench(name: string, fn: () => unknown, ms = 300): number {
   for (let i = 0; i < 2000; i++) fn() // warm up
@@ -26,13 +35,13 @@ function bench(name: string, fn: () => unknown, ms = 300): number {
 
 const rows: [string, number, number | undefined][] = []
 const run = (name: string, nf: () => unknown, df?: () => unknown) =>
-  rows.push([name, bench(name, nf), df ? bench(name, df) : undefined])
+  rows.push([name, bench(name, nf), df && dayjs ? bench(name, df) : undefined])
 
 const iso = '2026-12-04T09:00:00Z'
 const n0 = neram(iso)
-const d0 = dayjs(iso)
+const d0 = dayjs?.(iso)
 const nz = n0.tz('America/New_York')
-const dz = d0.tz('America/New_York')
+const dz = d0?.tz('America/New_York')
 
 run('parse ISO string', () => neram(iso), () => dayjs(iso))
 run('format YYYY-MM-DD HH:mm:ss', () => n0.format('YYYY-MM-DD HH:mm:ss'), () => d0.format('YYYY-MM-DD HH:mm:ss'))
@@ -55,8 +64,8 @@ const job = cron('0 9 * * 1-5', { tz: 'America/New_York' })
 run('cron: next 20 runs', () => job.take(20, { from: '2026-12-04', as: 'epoch' }))
 
 const fmt = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}k` : x.toFixed(0)).padStart(9)
-console.log(`${'operation'.padEnd(34)}${'neramjs'.padStart(9)}${'dayjs'.padStart(9)}   ops/sec`)
+console.log(`${'operation'.padEnd(34)}${'neramjs'.padStart(9)}${dayjs ? 'dayjs'.padStart(9) : ''}   ops/sec`)
 for (const [name, a, b] of rows) {
   const ratio = b ? `${(a / b).toFixed(2)}x` : ''
-  console.log(`${name.padEnd(34)}${fmt(a)}${b ? fmt(b) : '        -'}   ${ratio}`)
+  console.log(`${name.padEnd(34)}${fmt(a)}${dayjs ? (b ? fmt(b) : '        -') : ''}   ${ratio}`)
 }

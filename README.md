@@ -702,8 +702,9 @@ mature time-zone-first library. neramjs is new (0.x), while those three have yea
 
 ## Performance
 
-Operations per second, measured with `npm run bench` on an Apple M4 with Node 24 (Day.js 1.11 with its
-utc and timezone plugins). Higher is better; your numbers will vary, but the ratios hold.
+Operations per second, measured with `npm i --no-save dayjs && npm run bench` on an Apple M4 with Node 24
+(Day.js 1.11 with its utc and timezone plugins; Day.js is not a dependency, and the benchmark skips its column
+when it is not installed). Higher is better; your numbers will vary, but the ratios hold.
 
 | Operation | neramjs | Day.js | |
 |---|---|---|---|
@@ -742,7 +743,7 @@ npm install
 npm test          # runs the TypeScript sources directly, including every README example
 npm run build     # dist/ with .js, .d.ts and minified builds
 npm run test:dist # build, then run the tests against dist/
-npm run bench     # speed benchmarks, with Day.js for comparison
+npm run bench     # speed benchmarks (npm i --no-save dayjs first to compare with Day.js)
 npm run test:package  # pack, install in an empty project, check ESM, CommonJS, script tags, TypeScript and a bundler
 npm run test:coverage # coverage report in coverage/lcov.info
 ```

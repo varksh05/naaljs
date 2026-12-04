@@ -85,7 +85,6 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "dayjs": "^1.11.23",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   }
