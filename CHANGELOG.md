@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 — 2026-12-05
+
+- README: the full word நேரம். as the logo, and a grid of supported browsers and Node versions.
+- Every push is now tested in Chromium, Firefox and WebKit (Safari's engine) as well as Node. No code changes.
+
 ## 0.2.2 — 2026-12-05
 
 - Faster time-zone offsets on a day neramjs hasn't seen yet: it now asks `Intl` for the offset alone
