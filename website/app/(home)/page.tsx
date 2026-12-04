@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowRight02Icon, CheckmarkBadge01Icon, FlashIcon, GithubIcon, Package01Icon, PlayIcon } from '@hugeicons/core-free-icons';
+import { ArrowRight02Icon, CheckmarkBadge01Icon, FlashIcon, GithubIcon, NpmIcon, Package01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 import { Icon, type IconName } from '@/lib/icons';
-import { author, repoUrl } from '@/lib/shared';
+import { author, npmUrl, repoUrl } from '@/lib/shared';
 import { GithubStars } from '@/components/github-stars';
 
 const heroCode = `import { neram } from 'neramjs'
@@ -102,8 +102,17 @@ export default function HomePage() {
               GitHub
             </a>
           </div>
-          <div className="mt-6 max-w-sm">
-            <DynamicCodeBlock lang="bash" code="npm i neramjs" />
+          <div className="mt-6 flex max-w-md items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <DynamicCodeBlock lang="bash" code="npm i neramjs" />
+            </div>
+            <a
+              href={npmUrl}
+              className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            >
+              <HugeiconsIcon icon={NpmIcon} size={18} />
+              View on npm
+            </a>
           </div>
         </div>
         <div className="min-w-0">
@@ -151,7 +160,16 @@ export default function HomePage() {
       </section>
 
       <footer className="flex flex-col items-center gap-3 border-t py-8 text-center text-sm text-fd-muted-foreground">
-        <GithubStars />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <GithubStars />
+          <a
+            href={npmUrl}
+            className="inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
+          >
+            <HugeiconsIcon icon={NpmIcon} size={16} />
+            neramjs on npm
+          </a>
+        </div>
         <p className="flex items-center gap-1.5">
           MIT licensed · Made by
           <a

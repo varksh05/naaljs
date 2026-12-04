@@ -16,6 +16,7 @@ export const gitConfig = {
 };
 
 export const repoUrl = `https://github.com/${gitConfig.user}/${gitConfig.repo}`;
+export const npmUrl = 'https://www.npmjs.com/package/neramjs';
 
 /** The author, as shown on the home page. Public GitHub profile details only. */
 export const author = {
