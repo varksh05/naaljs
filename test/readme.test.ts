@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const dist = !!process.env.NERAM_DIST
 const entry = (p: string) => pathToFileURL(join(root, dist ? `dist/${p}.js` : `src/${p}.ts`)).href
 
-const readme = readFileSync(join(root, 'README.md'), 'utf8')
+const readme = readFileSync(join(root, 'README.md'), 'utf8').replace(/\r\n/g, '\n') // Windows checkouts use CRLF
 const blocks: { code: string; line: number }[] = []
 const fence = /```js\n([\s\S]*?)```/g
 for (const m of readme.matchAll(fence)) {
