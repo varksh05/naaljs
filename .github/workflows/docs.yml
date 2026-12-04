@@ -41,6 +41,8 @@ jobs:
           NEXT_PUBLIC_SITE_URL: https://varksh05.github.io/neramjs
           # read-only token so the GitHub star count isn't hit by the shared-IP API rate limit
           GITHUB_TOKEN: ${{ github.token }}
+          # Cloudflare Web Analytics beacon (public: it ends up in the page source). Set as a repository variable.
+          NEXT_PUBLIC_CF_BEACON_TOKEN: ${{ vars.CF_BEACON_TOKEN }}
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
