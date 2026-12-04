@@ -2,9 +2,12 @@ name: Release
 
 # Push a tag like v0.2.0 (matching "version" in package.json) to publish to npm with provenance
 # and create a GitHub release whose notes come from that version's CHANGELOG.md section.
+# It can also be started by hand (Actions → Release → Run workflow) to publish the version in package.json,
+# for example to retry a failed publish once the tag exists.
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions:
   contents: write # create the GitHub release
@@ -26,13 +29,17 @@ jobs:
       - name: Tag matches package.json version
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "RELEASE_TAG=v$version" >> "$GITHUB_ENV"
+          elif [ "v$version" != "$GITHUB_REF_NAME" ]; then
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
             exit 1
+          else
+            echo "RELEASE_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
           fi
 
       - name: Release notes from CHANGELOG.md
-        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
+        run: node scripts/release-notes.mjs "${RELEASE_TAG#v}" > release-notes.md
 
       - run: npm run typecheck
       - run: npm run test:dist
@@ -40,11 +47,14 @@ jobs:
 
       - name: Publish to npm
         # Uses npm trusted publishing (OIDC) when configured on npmjs.com; otherwise the NPM_TOKEN secret.
-        run: npm publish --provenance --access public ${{ contains(github.ref_name, '-') && '--tag next' || '' }}
+        # Verbose so a rejected trusted-publishing (OIDC) exchange shows its reason in the log.
+        run: |
+          npm --version
+          npm publish --provenance --access public --loglevel verbose $([[ "$RELEASE_TAG" == *-* ]] && echo '--tag next')
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: GitHub release
-        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
+        run: gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" --notes-file release-notes.md --verify-tag $([[ "$RELEASE_TAG" == *-* ]] && echo '--prerelease')
         env:
           GH_TOKEN: ${{ github.token }}
