@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { DynamicCodeBlock } from 'fumadocs-ui/components/dynamic-codeblock';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowRight02Icon, CheckmarkBadge01Icon, FlashIcon, GithubIcon, Globe02Icon, Package01Icon, PlayIcon } from '@hugeicons/core-free-icons';
+import { ArrowRight02Icon, CheckmarkBadge01Icon, FlashIcon, GithubIcon, Package01Icon, PlayIcon } from '@hugeicons/core-free-icons';
 import { Icon, type IconName } from '@/lib/icons';
 import { author, repoUrl } from '@/lib/shared';
 import { GithubStars } from '@/components/github-stars';
@@ -160,39 +160,14 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto w-full max-w-6xl px-6 pb-20">
-        <div className="flex flex-col gap-6 rounded-2xl border bg-fd-card p-6 sm:flex-row sm:items-center">
+        <a
+          href={author.githubUrl}
+          className="mx-auto flex w-fit items-center gap-3 rounded-full border bg-fd-card py-2 pr-5 pl-2 transition-colors hover:bg-fd-accent"
+        >
           {/* eslint-disable-next-line @next/next/no-img-element -- static export, no image optimizer */}
-          <img
-            src={author.avatarUrl}
-            alt=""
-            width={72}
-            height={72}
-            className="size-18 rounded-full border"
-          />
-          <div className="flex-1">
-            <p className="text-sm text-fd-muted-foreground">Created and maintained by</p>
-            <h2 className="text-xl font-semibold">{author.name}</h2>
-            <p className="mt-1 text-sm text-fd-muted-foreground">
-              Built in Chennai to make dates, time zones and recurring events simple. Questions, ideas and
-              bug reports are welcome on GitHub.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:flex-col sm:items-stretch">
-            <a
-              href={author.githubUrl}
-              className="inline-flex items-center gap-2 rounded-lg border bg-fd-background px-4 py-2 text-sm font-medium transition-colors hover:bg-fd-accent"
-            >
-              <HugeiconsIcon icon={GithubIcon} size={16} />@{author.github}
-            </a>
-            <a
-              href={author.website}
-              className="inline-flex items-center gap-2 rounded-lg border bg-fd-background px-4 py-2 text-sm font-medium transition-colors hover:bg-fd-accent"
-            >
-              <HugeiconsIcon icon={Globe02Icon} size={16} />
-              {author.website.replace('https://', '')}
-            </a>
-          </div>
-        </div>
+          <img src={author.avatarUrl} alt="" width={40} height={40} className="size-10 rounded-full border" />
+          <span className="font-semibold">{author.name}</span>
+        </a>
       </section>
 
       <footer className="flex flex-col items-center gap-3 border-t py-8 text-center text-sm text-fd-muted-foreground">
