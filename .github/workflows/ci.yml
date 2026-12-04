@@ -57,6 +57,30 @@ jobs:
         env:
           TZ: ${{ matrix.tz }}
 
+  browsers:
+    name: Browsers · ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebKit is Safari's engine; Chromium covers Chrome, Edge and Android.
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Every answer must match Node's, in three host time zones, and every zone's offset must match the
+      # engine's own Intl.
+      - run: npm run test:browsers
+        env:
+          BROWSERS: ${{ matrix.browser }}
+
   package:
     name: Package · Node ${{ matrix.node }}
     runs-on: ubuntu-latest

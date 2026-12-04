@@ -81,11 +81,13 @@
     "prepublishOnly": "npm run typecheck && npm run test:dist",
     "bench": "node bench/bench.ts",
     "test:coverage": "node scripts/run-tests.mjs --coverage",
-    "test:package": "npm run build && node scripts/check-package.mjs"
+    "test:package": "npm run build && node scripts/check-package.mjs",
+    "test:browsers": "node test/browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2"
   }
 }

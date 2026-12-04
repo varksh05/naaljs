@@ -15,6 +15,15 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="License"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/varksh05/neramjs/main/assets/browsers-dark.svg">
+      <img src="https://raw.githubusercontent.com/varksh05/neramjs/main/assets/browsers-light.svg" alt="Supported: Chrome 92+, Edge 92+, Firefox 90+, Safari 15.4+, iOS Safari 15.4+, Chrome Android 92+, Node.js 20.19+. Tested on every push in Chromium, Firefox and WebKit." width="792">
+    </picture>
+  </a>
+</p>
+
 > neramjs is a date library for JavaScript and TypeScript with a small, chainable API, real time zones,
 > every language, and calendar repeat rules that give the same answer on the server and in the browser.
 > *neram (நேரம்) means "time" in Tamil.*
