@@ -1,5 +1,5 @@
 import { duration, type DurationInput } from '../duration.ts'
-import { Naal, naal, type NaalInput } from '../naal.ts'
+import { Neram, neram, type NeramInput } from '../neram.ts'
 
 /** A database-friendly occurrence: store `utc` (or `epoch`) for querying, `local` + `tz` for display. */
 export interface OccurrenceRecord {
@@ -15,7 +15,7 @@ export interface OccurrenceRecord {
 }
 
 export interface OutputMap {
-  naal: Naal
+  neram: Neram
   date: Date
   epoch: number
   unix: number
@@ -26,8 +26,8 @@ export interface OutputMap {
 }
 
 export type OutputFormat = keyof OutputMap
-export type Formatter<R = unknown> = (d: Naal) => R
-/** How occurrences are returned: a format name, or a function given each occurrence as a Naal. */
+export type Formatter<R = unknown> = (d: Neram) => R
+/** How occurrences are returned: a format name, or a function given each occurrence as a Neram. */
 export type As = OutputFormat | Formatter
 export type Out<A> = A extends OutputFormat ? OutputMap[A] : A extends Formatter<infer R> ? R : never
 
@@ -55,19 +55,19 @@ export abstract class Schedule {
   /** True when the schedule never ends. */
   abstract isInfinite(): boolean
 
-  protected coerce(input: NaalInput): number {
-    const ms = naal(input, { zone: this.tz }).valueOf()
-    if (Number.isNaN(ms)) throw new RangeError(`naal: invalid date ${JSON.stringify(input)}`)
+  protected coerce(input: NeramInput): number {
+    const ms = neram(input, { zone: this.tz }).valueOf()
+    if (Number.isNaN(ms)) throw new RangeError(`neram: invalid date ${JSON.stringify(input)}`)
     return ms
   }
 
   protected out<A extends As>(ms: number, as: A | undefined): Out<A> {
-    const d = naal(ms, { zone: this.tz })
+    const d = neram(ms, { zone: this.tz })
     if (typeof as === 'function') return as(d) as Out<A>
     const local = () => d.format(this.allDay ? 'YYYY-MM-DD' : 'YYYY-MM-DDTHH:mm:ss')
     let v: unknown
-    switch (as ?? 'naal') {
-      case 'naal': v = d; break
+    switch (as ?? 'neram') {
+      case 'neram': v = d; break
       case 'date': v = d.toDate(); break
       case 'epoch': v = ms; break
       case 'unix': v = Math.floor(ms / 1000); break
@@ -77,7 +77,7 @@ export abstract class Schedule {
       case 'record':
         v = { utc: d.toISOString(), local: local(), tz: d.timezone(), epoch: ms, allDay: this.allDay }
         break
-      default: throw new RangeError(`naal: unknown output format "${String(as)}"`)
+      default: throw new RangeError(`neram: unknown output format "${String(as)}"`)
     }
     return v as Out<A>
   }
@@ -86,10 +86,10 @@ export abstract class Schedule {
    * Every occurrence. Infinite schedules need a `limit`.
    *   rule.all({ limit: 10, as: 'iso' })
    */
-  all<A extends As = 'naal'>(opts: OutputOptions<A> & { limit?: number } = {}): Out<A>[] {
+  all<A extends As = 'neram'>(opts: OutputOptions<A> & { limit?: number } = {}): Out<A>[] {
     checkCount('limit', opts.limit)
     if (opts.limit === undefined && this.isInfinite()) {
-      throw new RangeError('naal: this schedule never ends; pass { limit } or use between()')
+      throw new RangeError('neram: this schedule never ends; pass { limit } or use between()')
     }
     const res: Out<A>[] = []
     for (const ms of this.iterate(this.startMs())) {
@@ -100,9 +100,9 @@ export abstract class Schedule {
   }
 
   /** Occurrences between two dates, inclusive by default. Strings without an offset are read in the schedule's zone. */
-  between<A extends As = 'naal'>(
-    from: NaalInput,
-    to: NaalInput,
+  between<A extends As = 'neram'>(
+    from: NeramInput,
+    to: NeramInput,
     opts: OutputOptions<A> & { inclusive?: boolean; limit?: number } = {},
   ): Out<A>[] {
     checkCount('limit', opts.limit)
@@ -120,7 +120,7 @@ export abstract class Schedule {
   }
 
   /** The first occurrence after `date` (default: now). */
-  after<A extends As = 'naal'>(date?: NaalInput, opts: OutputOptions<A> & { inclusive?: boolean } = {}): Out<A> | null {
+  after<A extends As = 'neram'>(date?: NeramInput, opts: OutputOptions<A> & { inclusive?: boolean } = {}): Out<A> | null {
     const f = date === undefined ? Date.now() : this.coerce(date)
     for (const ms of this.iterate(f)) {
       if (ms === f && !opts.inclusive) continue
@@ -130,7 +130,7 @@ export abstract class Schedule {
   }
 
   /** The last occurrence before `date` (default: now). */
-  before<A extends As = 'naal'>(date?: NaalInput, opts: OutputOptions<A> & { inclusive?: boolean } = {}): Out<A> | null {
+  before<A extends As = 'neram'>(date?: NeramInput, opts: OutputOptions<A> & { inclusive?: boolean } = {}): Out<A> | null {
     const t = date === undefined ? Date.now() : this.coerce(date)
     const floor = Math.max(this.startMs(), t - MAX_SCAN)
     let window = 7 * 86400000
@@ -148,7 +148,7 @@ export abstract class Schedule {
   }
 
   /** The next `n` occurrences strictly after `from` (default: now). */
-  take<A extends As = 'naal'>(n: number, opts: OutputOptions<A> & { from?: NaalInput } = {}): Out<A>[] {
+  take<A extends As = 'neram'>(n: number, opts: OutputOptions<A> & { from?: NeramInput } = {}): Out<A>[] {
     checkCount('take(n)', n)
     const f = opts.from === undefined ? Date.now() : this.coerce(opts.from)
     const res: Out<A>[] = []
@@ -162,7 +162,7 @@ export abstract class Schedule {
   }
 
   /** True when `date` is exactly an occurrence. */
-  includes(date: NaalInput): boolean {
+  includes(date: NeramInput): boolean {
     const t = this.coerce(date)
     for (const ms of this.iterate(t)) return ms === t
     return false
@@ -173,20 +173,20 @@ export abstract class Schedule {
    * Includes events that started before `from` but are still running.
    *   rule.instances('2026-12-01', '2027-01-01', { duration: { hours: 1 }, as: 'iso' })
    */
-  instances<A extends As = 'naal'>(
-    from: NaalInput,
-    to: NaalInput,
+  instances<A extends As = 'neram'>(
+    from: NeramInput,
+    to: NeramInput,
     opts: OutputOptions<A> & { duration: DurationInput },
   ): Instance<Out<A>>[] {
     const dur = duration(opts.duration)
-    if (!dur.isValid() || dur.valueOf() < 0) throw new RangeError('naal: instances() needs a duration of zero or more')
+    if (!dur.isValid() || dur.valueOf() < 0) throw new RangeError('neram: instances() needs a duration of zero or more')
     const f = this.coerce(from)
     const t = this.coerce(to)
     const slack = Math.abs(dur.asMilliseconds()) + 2 * 86400000
     const res: Instance<Out<A>>[] = []
     for (const ms of this.iterate(f - slack)) {
       if (ms >= t) break
-      const start = naal(ms, { zone: this.tz })
+      const start = neram(ms, { zone: this.tz })
       const end = start.add(dur)
       if (end.valueOf() <= f && ms < f) continue
       res.push({ start: this.out(ms, opts.as), end: this.out(end.valueOf(), opts.as) })
@@ -194,14 +194,14 @@ export abstract class Schedule {
     return res
   }
 
-  *[Symbol.iterator](): Generator<Naal> {
-    for (const ms of this.iterate(this.startMs())) yield naal(ms, { zone: this.tz })
+  *[Symbol.iterator](): Generator<Neram> {
+    for (const ms of this.iterate(this.startMs())) yield neram(ms, { zone: this.tz })
   }
 }
 
 /** Counts and limits must be whole numbers of zero or more; NaN or 1.5 would silently return the wrong amount. */
 function checkCount(name: string, n: number | undefined): void {
   if (n !== undefined && (!Number.isInteger(n) || n < 0)) {
-    throw new RangeError(`naal: ${name} must be a whole number of zero or more, got ${String(n)}`)
+    throw new RangeError(`neram: ${name} must be a whole number of zero or more, got ${String(n)}`)
   }
 }

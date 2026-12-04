@@ -51,6 +51,6 @@ if (args.has('--coverage')) {
   )
 }
 const env = { ...process.env, TZ: process.env.TZ || 'UTC' }
-if (dist) env.NAAL_DIST = '1'
+if (dist) env.NERAM_DIST = '1'
 const r = spawnSync(process.execPath, [...nodeArgs, ...files], { stdio: 'inherit', env, cwd: root })
 process.exit(r.status ?? 1)

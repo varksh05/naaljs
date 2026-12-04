@@ -1,25 +1,36 @@
-# naaljs.io
+# neramjs.io
 
 A date library for JavaScript and TypeScript with real time zones, every language, and recurring events.
-It uses the same API as Day.js. *naal (நாள்) means "day" in Tamil.*
+It uses the same API as Day.js. *neram (நேரம்) means "time" in Tamil.*
 
 ```bash
-npm i naaljs
+npm i neramjs
 ```
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A') // → 'Friday, 4 Dec 2026 2:30 PM'
+neram('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A') // → 'Friday, 4 Dec 2026 2:30 PM'
+```
+
+CommonJS works the way Day.js does, and so does a script tag:
+
+```cjs
+const neram = require('neramjs')             // the function itself, like require('dayjs')
+const { rrule, cron } = require('neramjs/recur')
+```
+
+```html
+<script src="https://unpkg.com/neramjs"></script>  <!-- window.neram; neram.recur.global.js adds neram.recur -->
 ```
 
 - **One import:** time zones, all languages, relative time ("3 hours ago"), durations, strict parsing and
   business days are built in. No plugins, no locale files, no dependencies.
-- **Recurring events and cron:** `naaljs/recur` expands calendar repeat rules (RFC 5545, as used by Google
+- **Recurring events and cron:** `neramjs/recur` expands calendar repeat rules (RFC 5545, as used by Google
   Calendar and Outlook) and cron expressions in any time zone.
 - **Same answer on server and browser:** what you store and calculate never depends on the runtime.
 - **Fast:** faster than Day.js on every common operation measured, and hundreds of times faster for time zones.
-- **Size:** about 13 KB gzipped, or 20 KB with `naaljs/recur`. ESM with TypeScript types.
+- **Size:** about 13 KB gzipped, or 20 KB with `neramjs/recur`. ESM and CommonJS, with TypeScript types.
 
 **Contents:** [Rules to know](#rules-to-know) · [Common tasks](#common-tasks) ·
 [Recurring events and cron](#recurring-events-and-cron) · [Backend and frontend](#backend-and-frontend) ·
@@ -31,16 +42,16 @@ naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A'
 
 ## Rules to know
 
-Read these before writing code with naaljs, whether you are a developer or a coding agent.
+Read these before writing code with neramjs, whether you are a developer or a coding agent.
 Most date bugs come from one of them.
 
 1. **Every value is immutable.** Methods return a new value: write `d = d.add(1, 'day')`, not `d.add(1, 'day')`.
-2. **Months are 0–11 in naaljs** (`month()`, `set('month', …)`, `{ month: 11 }`), as in Day.js and `Date`.
+2. **Months are 0–11 in neramjs** (`month()`, `set('month', …)`, `{ month: 11 }`), as in Day.js and `Date`.
    **Months are 1–12 in recurrence rules and cron** (`byMonth: 12`, `0 0 1 12 *`), as in their standards.
 3. **Weekdays:** `day()` is 0 (Sunday) to 6 (Saturday). `isoWeekday()` is 1 (Monday) to 7 (Sunday).
    Recurrence rules use `'MO'`…`'SU'`.
 4. **A string without an offset is a wall-clock time** in the zone you pass, or in the default zone if you
-   pass none. `naal('2026-12-04')` is midnight local time, not UTC (unlike `new Date('2026-12-04')`).
+   pass none. `neram('2026-12-04')` is midnight local time, not UTC (unlike `new Date('2026-12-04')`).
    A string with `Z` or `+05:30` is an exact instant.
 5. **Always name the time zone** in server code and anywhere that runs on more than one machine.
    "Local" means UTC on most servers and the user's zone in a browser.
@@ -63,36 +74,36 @@ Every example below is checked by the test suite (`npm test`), so the outputs sh
 ### Show a stored time to a user in their time zone
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
 const stored = '2026-12-04T09:00:00.000Z' // from your database
-const userTz = 'America/New_York'         // saved per user, from naal.guess() in their browser
+const userTz = 'America/New_York'         // saved per user, from neram.guess() in their browser
 
-naal(stored).tz(userTz).format('ddd, MMM D [at] h:mm A z') // → 'Fri, Dec 4 at 4:00 AM EST'
-naal(stored).tz(userTz).format('LLLL')                    // → 'Friday, December 4, 2026 at 4:00 AM'
+neram(stored).tz(userTz).format('ddd, MMM D [at] h:mm A z') // → 'Fri, Dec 4 at 4:00 AM EST'
+neram(stored).tz(userTz).format('LLLL')                    // → 'Friday, December 4, 2026 at 4:00 AM'
 ```
 
 ### Save a time the user entered in their zone
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const picked = naal.tz('2026-12-04 18:30', 'Asia/Kolkata') // wall time in that zone
+const picked = neram.tz('2026-12-04 18:30', 'Asia/Kolkata') // wall time in that zone
 
 picked.toISOString()      // → '2026-12-04T13:00:00.000Z'
 picked.valueOf()          // → 1796389200000
 picked.toZonedISOString() // → '2026-12-04T18:30:00+05:30[Asia/Kolkata]'
 
 // Reading it back restores the instant, and the zone too when you saved the zoned string.
-naal('2026-12-04T18:30:00+05:30[Asia/Kolkata]').timezone() // → 'Asia/Kolkata'
+neram('2026-12-04T18:30:00+05:30[Asia/Kolkata]').timezone() // → 'Asia/Kolkata'
 ```
 
 ### Convert between time zones
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const meeting = naal.tz('2026-12-04 10:00', 'Europe/London')
+const meeting = neram.tz('2026-12-04 10:00', 'Europe/London')
 
 meeting.tz('Asia/Tokyo').format('YYYY-MM-DD HH:mm')        // → '2026-12-04 19:00'
 meeting.tz('America/Los_Angeles').format('YYYY-MM-DD HH:mm') // → '2026-12-04 02:00'
@@ -106,9 +117,9 @@ meeting.tz('Asia/Tokyo', true).format('HH:mm Z')           // → '10:00 +09:00'
 ### Do date math
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const d = naal.utc('2026-01-31 10:00')
+const d = neram.utc('2026-01-31 10:00')
 
 d.add(1, 'month').format('YYYY-MM-DD')                    // → '2026-02-28'
 d.add({ days: 2, hours: 3 }).format('YYYY-MM-DD HH:mm')   // → '2026-02-02 13:00'
@@ -122,9 +133,9 @@ d.startOf('isoWeek').format('ddd YYYY-MM-DD')             // → 'Mon 2026-01-26
 ### Compare and measure
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const a = naal.utc('2026-12-04 10:00')
+const a = neram.utc('2026-12-04 10:00')
 
 a.isBefore('2026-12-05')                          // → true
 a.isSame('2026-12-04 23:59', 'day')               // → true
@@ -133,15 +144,15 @@ a.diff('2026-12-01', 'day')                       // → 3
 a.diff('2026-12-01', 'day', true)                 // → 3.4166666666666665
 a.diff('2025-12-04', 'month')                     // → 12
 a.durationTo('2027-03-01').toISOString()          // → 'P2M24DT14H'
-naal.max('2026-01-01', '2026-06-01').format('MMM') // → 'Jun'
+neram.max('2026-01-01', '2026-06-01').format('MMM') // → 'Jun'
 ```
 
 ### Show relative time ("3 hours ago")
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const now = naal.utc('2026-12-04 12:00')
+const now = neram.utc('2026-12-04 12:00')
 
 now.subtract(3, 'hour').from(now)                       // → '3 hours ago'
 now.add(1, 'day').from(now)                             // → 'tomorrow'
@@ -158,9 +169,9 @@ now.add(1, 'day').hour(9).calendar(now)                 // → 'Tomorrow at 9:00
 No locale files to load: any language the runtime supports works.
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const d = naal.utc('2026-12-04 14:30')
+const d = neram.utc('2026-12-04 14:30')
 
 d.locale('ta').format('dddd, D MMMM YYYY') // → 'வெள்ளி, 4 டிசம்பர் 2026'
 d.locale('de').format('LLLL')              // → 'Freitag, 4. Dezember 2026 um 14:30'
@@ -168,39 +179,39 @@ d.locale('ja').format('LL')                // → '2026年12月4日'
 d.locale('en-GB').format('L')              // → '04/12/2026'
 d.locale('en-GB').startOf('week').format('dddd') // → 'Monday'
 
-naal.locale('fr') // set the default for new values
-naal.locale('en')
+neram.locale('fr') // set the default for new values
+neram.locale('en')
 ```
 
 Month and weekday names, as in Day.js's `localeData`. Call a list method with no argument for every name,
 or pass a date for that date's name:
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const ld = naal.localeData()          // the default locale; or naal.localeData('de')
+const ld = neram.localeData()          // the default locale; or neram.localeData('de')
 ld.firstDayOfWeek()                   // → 0
 ld.months().slice(0, 3)               // → ['January', 'February', 'March']
 ld.weekdaysMin()                      // → ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
-const d = naal.utc('2026-12-04').locale('fr')
+const d = neram.utc('2026-12-04').locale('fr')
 d.localeData().firstDayOfWeek()       // → 1
 d.localeData().months(d)              // → 'décembre'
 d.localeData().weekdaysShort(d)       // → 'ven'
-naal.localeData('ar-SA').week()       // → { firstDay: 0, minimalDays: 1, weekend: [5, 6] }
+neram.localeData('ar-SA').week()       // → { firstDay: 0, minimalDays: 1, weekend: [5, 6] }
 ```
 
 ### Parse a custom format
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-naal('04/12/2026 3:15 PM', 'DD/MM/YYYY h:mm A').format('YYYY-MM-DD HH:mm')  // → '2026-12-04 15:15'
-naal('4 décembre 2026', 'D MMMM YYYY', 'fr').month()                        // → 11
-naal('2026/12/04', ['DD-MM-YYYY', 'YYYY/MM/DD']).format('YYYY-MM-DD')     // → '2026-12-04'
+neram('04/12/2026 3:15 PM', 'DD/MM/YYYY h:mm A').format('YYYY-MM-DD HH:mm')  // → '2026-12-04 15:15'
+neram('4 décembre 2026', 'D MMMM YYYY', 'fr').month()                        // → 11
+neram('2026/12/04', ['DD-MM-YYYY', 'YYYY/MM/DD']).format('YYYY-MM-DD')     // → '2026-12-04'
 
-naal('31/02/2026', 'DD/MM/YYYY').isValid()        // → false
-naal('4/12/2026', 'DD/MM/YYYY', true).isValid()   // → false
+neram('31/02/2026', 'DD/MM/YYYY').isValid()        // → false
+neram('4/12/2026', 'DD/MM/YYYY', true).isValid()   // → false
 ```
 
 The third argument `true` turns on strict mode: the input must match the format exactly.
@@ -210,9 +221,9 @@ The third argument `true` turns on strict mode: the input must match the format 
 The weekend follows the locale: Saturday–Sunday by default, Friday–Saturday for `ar-SA`, Sunday only for `hi-IN`.
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-const friday = naal.utc('2026-12-04')
+const friday = neram.utc('2026-12-04')
 
 friday.addBusinessDays(1).format('ddd D MMM')                                // → 'Mon 7 Dec'
 friday.addBusinessDays(3, { holidays: ['2026-12-08'] }).format('ddd D MMM')  // → 'Thu 10 Dec'
@@ -223,13 +234,13 @@ friday.locale('ar-SA').isWeekend()                                           // 
 ### Work with durations
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-naal.duration('PT1H30M').asMinutes()                  // → 90
-naal.duration(5025000).format('H[h] mm[m]')           // → '1h 23m'
-naal.duration(90, 'minutes').normalize().toISOString() // → 'PT1H30M'
-naal.duration({ hours: 2 }).humanize(true)            // → 'in 2 hours'
-naal.duration({ hours: 1, minutes: 30 }).toLocaleString('en') // → '1 hour, 30 minutes'
+neram.duration('PT1H30M').asMinutes()                  // → 90
+neram.duration(5025000).format('H[h] mm[m]')           // → '1h 23m'
+neram.duration(90, 'minutes').normalize().toISOString() // → 'PT1H30M'
+neram.duration({ hours: 2 }).humanize(true)            // → 'in 2 hours'
+neram.duration({ hours: 1, minutes: 30 }).toLocaleString('en') // → '1 hour, 30 minutes'
 ```
 
 ---
@@ -237,15 +248,15 @@ naal.duration({ hours: 1, minutes: 30 }).toLocaleString('en') // → '1 hour, 30
 ## Recurring events and cron
 
 ```js
-import { rrule, cron } from 'naaljs/recur'
+import { rrule, cron } from 'neramjs/recur'
 ```
 
-`naaljs/recur` is a separate import, so apps that don't use it don't download it.
+`neramjs/recur` is a separate import, so apps that don't use it don't download it.
 
 ### Create a repeating event and list its dates
 
 ```js
-import { rrule } from 'naaljs/recur'
+import { rrule } from 'neramjs/recur'
 
 const standup = rrule({
   freq: 'weekly',
@@ -266,7 +277,7 @@ standup.toText() // → 'every week on Monday, Wednesday, and Friday at 9:00 AM 
 More rule shapes:
 
 ```js
-import { rrule } from 'naaljs/recur'
+import { rrule } from 'neramjs/recur'
 
 const tz = 'UTC'
 const first = (r) => r.all({ limit: 3, as: (d) => d.format('ddd YYYY-MM-DD') })
@@ -286,7 +297,7 @@ first(rrule({ freq: 'yearly', dtstart: '2026-12-25', allDay: true, tz }))       
 Store the **rule**, not every occurrence, then expand it when you need dates.
 
 ```js
-import { rrule } from 'naaljs/recur'
+import { rrule } from 'neramjs/recur'
 
 const event = rrule({ freq: 'weekly', byDay: ['MO', 'WE'], dtstart: '2026-12-07 09:00', tz: 'Asia/Kolkata', exdate: ['2026-12-09 09:00'] })
 
@@ -317,7 +328,7 @@ For reminders, save only the next few occurrences (`take(5, { as: 'record' })`) 
 started before the range and is still running.
 
 ```js
-import { rrule } from 'naaljs/recur'
+import { rrule } from 'neramjs/recur'
 
 const nightShift = rrule({ freq: 'daily', dtstart: '2026-12-01 23:00', tz: 'UTC' })
 
@@ -330,7 +341,7 @@ nightShift.instances('2026-12-03', '2026-12-04', { duration: { hours: 8 }, as: '
 A cron expression is five fields: `minute hour day-of-month month day-of-week`.
 
 ```js
-import { cron } from 'naaljs/recur'
+import { cron } from 'neramjs/recur'
 
 const job = cron('0 9 * * MON-FRI', { tz: 'Asia/Kolkata' }) // weekdays at 9:00 in India
 
@@ -361,7 +372,7 @@ Every query takes `as`:
 
 | `as` | You get | Use it for |
 |---|---|---|
-| *(omitted)* | a naaljs value in the schedule's zone | more date math |
+| *(omitted)* | a neramjs value in the schedule's zone | more date math |
 | `'iso'` | `'2026-12-07T03:30:00.000Z'` | storing, APIs |
 | `'epoch'` / `'unix'` | `1796614200000` / `1796614200` | storing, sorting |
 | `'zoned'` | `'2026-12-07T09:00:00+05:30[Asia/Kolkata]'` | storing with the zone |
@@ -385,7 +396,7 @@ Every query takes `as`:
 
 ## Backend and frontend
 
-naaljs runs unchanged on Node and in browsers. These are identical everywhere because naaljs computes them itself:
+neramjs runs unchanged on Node and in browsers. These are identical everywhere because neramjs computes them itself:
 
 - instants, ISO strings and epoch values, date math, time-zone conversion
 - numeric formats such as `YYYY-MM-DD HH:mm`
@@ -396,8 +407,8 @@ naaljs runs unchanged on Node and in browsers. These are identical everywhere be
 Two things come from the runtime and can differ:
 
 - **Wording of localized text** (`LL`, month names in other languages, `fromNow()`), which changes slightly
-  between browser and Node versions. naaljs replaces the invisible Unicode spaces that `Intl` inserts with
-  normal spaces so strings compare equal. Turn this off with `naal.config({ normalizeSpaces: false })`.
+  between browser and Node versions. neramjs replaces the invisible Unicode spaces that `Intl` inserts with
+  normal spaces so strings compare equal. Turn this off with `neram.config({ normalizeSpaces: false })`.
 - **Time-zone rules**: when a country changes its daylight-saving rules, an outdated runtime gets future times
   wrong. Day.js and Temporal share this. Keep Node updated; browsers update themselves.
 
@@ -405,16 +416,16 @@ Two things come from the runtime and can differ:
 
 ```js
 // server
-import { naal } from 'naaljs'
-naal.config({ zone: 'UTC' }) // code that forgets a zone behaves the same on every machine
+import { neram } from 'neramjs'
+neram.config({ zone: 'UTC' }) // code that forgets a zone behaves the same on every machine
 
 // browser: detect the user's zone once and save it on their profile
-const userTz = naal.guess() // e.g. 'Asia/Kolkata'
+const userTz = neram.guess() // e.g. 'Asia/Kolkata'
 ```
 
 Then pass `user.tz` or `event.tz` explicitly everywhere. Expand recurring events on the server and
 generate human-readable text in the browser. If something differs between the two, log
-`naal.environment()` on both: it reports the Unicode and time-zone data versions, the zone and locale, and
+`neram.environment()` on both: it reports the Unicode and time-zone data versions, the zone and locale, and
 which `Intl` features exist. Runtimes without newer `Intl` features (some React Native engines) still work, with
 English fallbacks for relative time and durations.
 
@@ -422,25 +433,25 @@ English fallbacks for relative time and durations.
 
 ## API reference
 
-`d` is a naaljs value. Methods that change a date return a new value.
+`d` is a neramjs value. Methods that change a date return a new value.
 
 ### Create
 
 | Call | Result |
 |---|---|
-| `naal()` | now |
-| `naal('2026-12-04')` | midnight in the default zone |
-| `naal('2026-12-04T10:30:00Z')`, `naal('…+05:30')` | that exact instant |
-| `naal('2026-12-04T10:30[Asia/Tokyo]')` | wall time in that zone (RFC 9557) |
-| `naal(input, { zone: 'Asia/Tokyo' })` | read `input` in that zone |
-| `naal.tz('2026-12-04 10:30', 'Asia/Tokyo')` | same as above |
-| `naal.utc('2026-12-04 10:30')` | read as UTC |
-| `naal('04/12/2026', 'DD/MM/YYYY')` | custom format; add `true` for strict |
-| `naal(1796389200000)` / `naal.unix(1796389200)` | from epoch ms / seconds |
-| `naal(new Date())`, `naal(otherNaal)` | from another date |
-| `naal({ year: 2026, month: 11, date: 4, hour: 9 })` | from fields (month 0–11) |
-| `naal([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
-| `naal(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
+| `neram()` | now |
+| `neram('2026-12-04')` | midnight in the default zone |
+| `neram('2026-12-04T10:30:00Z')`, `neram('…+05:30')` | that exact instant |
+| `neram('2026-12-04T10:30[Asia/Tokyo]')` | wall time in that zone (RFC 9557) |
+| `neram(input, { zone: 'Asia/Tokyo' })` | read `input` in that zone |
+| `neram.tz('2026-12-04 10:30', 'Asia/Tokyo')` | same as above |
+| `neram.utc('2026-12-04 10:30')` | read as UTC |
+| `neram('04/12/2026', 'DD/MM/YYYY')` | custom format; add `true` for strict |
+| `neram(1796389200000)` / `neram.unix(1796389200)` | from epoch ms / seconds |
+| `neram(new Date())`, `neram(otherNeram)` | from another date |
+| `neram({ year: 2026, month: 11, date: 4, hour: 9 })` | from fields (month 0–11) |
+| `neram([2026, 11, 4, 9, 30])` | from an array (month 0–11) |
+| `neram(Temporal.Now.zonedDateTimeISO())` | from a Temporal value |
 
 Options object: `{ format, strict, locale, zone, utc, weekStart }`.
 
@@ -477,8 +488,8 @@ Setting a month or year keeps the day inside the month: Mar 31 with `month(1)` g
 | `isToday()` `isTomorrow()` `isYesterday()` `isPast()` `isFuture()` | relative to now |
 | `diff(x, unit?, float?)` | truncated unless `float` is true |
 | `durationTo(x)` | exact calendar difference as a Duration |
-| `naal.min(...)` `naal.max(...)` `naal.sort([...])` | invalid dates are ignored |
-| `naal.range(start, end, { unit, step, exclusive })` | list of dates |
+| `neram.min(...)` `neram.max(...)` `neram.sort([...])` | invalid dates are ignored |
+| `neram.range(start, end, { unit, step, exclusive })` | list of dates |
 
 ### Time zones
 
@@ -489,8 +500,8 @@ Setting a month or year keeps the day inside the month: Mar 31 with `month(1)` g
 | `timezone()` | zone name, e.g. `'Asia/Kolkata'` |
 | `utcOffset()` / `utcOffset('+05:30')` | minutes from UTC / switch to a fixed offset |
 | `isDST()` `isUTC()` `isLocal()` | |
-| `naal.guess()` | the runtime's zone |
-| `naal.zones()` | every zone the runtime knows |
+| `neram.guess()` | the runtime's zone |
+| `neram.zones()` | every zone the runtime knows |
 
 Zones can be IANA names (`'Europe/Paris'`), `'UTC'`, or fixed offsets (`'+05:30'`).
 
@@ -538,7 +549,7 @@ Text in `[brackets]` is printed as is: `format('[Today is] dddd')`.
 
 ### Durations
 
-`naal.duration(90, 'minutes')`, `naal.duration({ hours: 1, minutes: 30 })`, `naal.duration('PT1H30M')`.
+`neram.duration(90, 'minutes')`, `neram.duration({ hours: 1, minutes: 30 })`, `neram.duration('PT1H30M')`.
 
 | Method | Notes |
 |---|---|
@@ -594,12 +605,12 @@ Date strings without an offset are read in the schedule's zone.
 
 | Call | Effect |
 |---|---|
-| `naal.config({ locale, zone, weekStart, normalizeSpaces })` | defaults for new values |
-| `naal.locale('ta')` | set the default locale |
-| `naal.localeData('ta')`, `d.localeData()` | `months()` `monthsShort()` `weekdays()` `weekdaysShort()` `weekdaysMin()` (pass a date for one name), `firstDayOfWeek()`, `meridiem(h)`, `ordinal(n)`, `week()` |
-| `naal.environment()` | runtime data versions and features |
-| `naal.extend(plugin)` | Day.js-style plugin: `(option, NaalClass, naal) => void` |
-| `naal.isNaal(x)` `naal.isDuration(x)` | type checks |
+| `neram.config({ locale, zone, weekStart, normalizeSpaces })` | defaults for new values |
+| `neram.locale('ta')` | set the default locale |
+| `neram.localeData('ta')`, `d.localeData()` | `months()` `monthsShort()` `weekdays()` `weekdaysShort()` `weekdaysMin()` (pass a date for one name), `firstDayOfWeek()`, `meridiem(h)`, `ordinal(n)`, `week()` |
+| `neram.environment()` | runtime data versions and features |
+| `neram.extend(plugin)` | Day.js-style plugin: `(option, NeramClass, neram) => void` |
+| `neram.isNeram(x)` `neram.isDuration(x)` | type checks |
 
 ---
 
@@ -614,28 +625,28 @@ Date strings without an offset are read in the schedule's zone.
 | A schedule that can never match (Feb 30) | queries return nothing instead of running forever |
 
 ```js
-import { naal } from 'naaljs'
+import { neram } from 'neramjs'
 
-naal('2026-02-30').isValid() // → false
-naal('nope').format()        // → 'Invalid Date'
+neram('2026-02-30').isValid() // → false
+neram('nope').format()        // → 'Invalid Date'
 ```
 
 ---
 
 ## Coming from Day.js
 
-Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and remove the plugin imports and
+Replace `import dayjs from 'dayjs'` with `import { neram } from 'neramjs'` and remove the plugin imports and
 `dayjs.extend(...)` calls: those features are built in. Differences to check:
 
-| | Day.js | naaljs |
+| | Day.js | neramjs |
 |---|---|---|
 | Impossible dates (`'2026-02-30'`) | roll over to March 2 | invalid |
 | Time zones | `.tz()` with the utc and timezone plugins | `.tz()` built in |
 | Locales | import each locale file | pass any locale name |
 | Relative time | "a few seconds ago" | "10 seconds ago", "now" |
 | Setting the year on Feb 29 | rolls to Mar 1 | stays in Feb (28th) |
-| `weekStart` | from the locale file | from the locale's region, or `naal.config({ weekStart })` |
-| Module format | CommonJS and ESM | ESM (Node 20.19+ can `require()` it) |
+| `weekStart` | from the locale file | from the locale's region, or `neram.config({ weekStart })` |
+| Module format | CommonJS, ESM, script tag | CommonJS, ESM, script tag (same `require('…')` shape) |
 
 ---
 
@@ -651,19 +662,20 @@ Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and rem
   `'2026-02-30'`, `{ year: 2026, month: 12 }` and `[2026, 1, 31]` are invalid.
 - **Invalid values:** math stays invalid, `format()` gives `'Invalid Date'`, `toJSON()` gives `null`,
   `diff()` gives `NaN`, and `toISOString()` throws `RangeError` (like `Date`), so an invalid date is never stored as text.
-  Durations work the same way: `naal.duration(NaN).isValid()` is `false`.
+  Durations work the same way: `neram.duration(NaN).isValid()` is `false`.
 - **Validated settings** throw `RangeError`: unknown zones or units, offsets beyond ±23:59, `range()` steps that are
   zero, negative, not a number or fractional for calendar units, business-day counts that are not whole numbers,
   weekends outside 0–6, invalid holidays, misspelled rule options, `count` with `until`, and query counts or limits
   that are not whole numbers.
-- `naal.range()` returns at most 100,000 dates; past that it throws instead of cutting the list short (raise it with `{ limit }`).
+- `neram.range()` returns at most 100,000 dates; past that it throws instead of cutting the list short (raise it with `{ limit }`).
 
 **Limitations:**
 
 - Gregorian calendar only, millisecond precision (extra fractional digits are dropped), leap seconds read as :59.
 - Time-zone rules and localized wording come from the runtime's `Intl` (see [Backend and frontend](#backend-and-frontend)).
-- ESM only; CommonJS works through `require()` of ES modules (Node 20.19+).
-- `naaljs/min` and `naaljs/recur/min` are separate single-file builds that each contain their own copy of the core:
+- `require()` and `import` load separate copies (as with Day.js), so a plugin added through `neram.extend` in one
+  is not seen by the other. Use one module system per app.
+- `neramjs/min` and `neramjs/recur/min` are separate single-file builds that each contain their own copy of the core:
   load one, not both. The normal imports share one copy.
 - One RRULE per rule (no EXRULE or RSCALE). Cron has no `@reboot`, year field or Jenkins `H`.
 
@@ -673,18 +685,18 @@ Replace `import dayjs from 'dayjs'` with `import { naal } from 'naaljs'` and rem
 
 Measured with esbuild (minified, gzipped) using Day.js 1.11, Luxon 3.7 and date-fns 4.4.
 
-| | naaljs | Day.js | Luxon | date-fns |
+| | neramjs | Day.js | Luxon | date-fns |
 |---|---|---|---|---|
 | Style | chainable, immutable | chainable, immutable | chainable, immutable | functions on `Date` |
 | Time zones | built in | utc + timezone plugins | built in | `@date-fns/tz` |
 | Languages | any `Intl` locale | import locale files | any `Intl` locale | import locale objects |
 | `'2026-02-30'` | invalid | rolls over to Mar 2 | invalid | invalid (`parseISO`) |
-| Recurring events and cron | built in (`naaljs/recur`) | – | – | – |
+| Recurring events and cron | built in (`neramjs/recur`) | – | – | – |
 | Business days | built in, locale weekends | – | – | Sat–Sun only |
 | Size | 13.5 KB; 20.9 KB with recur | 3.3 KB core; 8.8 KB with 7 common plugins | 21.5 KB | 11.6 KB for 5 functions + tz; grows with use |
 
 Day.js has the smallest core and the largest plugin ecosystem; date-fns tree-shakes per function; Luxon is a
-mature time-zone-first library. naaljs is new (0.x), while those three have years of production use.
+mature time-zone-first library. neramjs is new (0.x), while those three have years of production use.
 
 ---
 
@@ -693,7 +705,7 @@ mature time-zone-first library. naaljs is new (0.x), while those three have year
 Operations per second, measured with `npm run bench` on an Apple M4 with Node 24 (Day.js 1.11 with its
 utc and timezone plugins). Higher is better; your numbers will vary, but the ratios hold.
 
-| Operation | naaljs | Day.js | |
+| Operation | neramjs | Day.js | |
 |---|---|---|---|
 | parse an ISO string | 19.0M | 6.3M | 3× |
 | `format('YYYY-MM-DD HH:mm:ss')` | 4.3M | 0.9M | 4.5× |
@@ -717,8 +729,10 @@ uses integer formulas instead of creating `Date` objects.
 ## Compatibility
 
 - **Node** 20.19 or newer (CI tests 20.19, 22 and 24 on Linux, macOS and Windows). **Browsers:** current Chrome, Edge, Firefox and Safari.
-- ESM package with TypeScript types. Imports: `naaljs`, `naaljs/recur`, and single-file builds for CDNs at
-  `naaljs/min` and `naaljs/recur/min`.
+- ESM and CommonJS, with TypeScript types for both. `require('neramjs')` returns the `neram` function, as
+  `require('dayjs')` does; `require('neramjs/recur')` returns `{ rrule, cron, parseRRule, … }`.
+- Single-file builds: `neramjs/min` and `neramjs/recur/min` (ESM), and `neramjs/global` and `neramjs/recur/global`
+  for a `<script>` tag (`window.neram`; the recur build adds `neram.recur`).
 - Zero dependencies. Names and localized formats come from the runtime's `Intl`.
 
 ## Development
@@ -729,7 +743,7 @@ npm test          # runs the TypeScript sources directly, including every README
 npm run build     # dist/ with .js, .d.ts and minified builds
 npm run test:dist # build, then run the tests against dist/
 npm run bench     # speed benchmarks, with Day.js for comparison
-npm run test:package  # pack, install in an empty project, check ESM, CommonJS, TypeScript and a bundler
+npm run test:package  # pack, install in an empty project, check ESM, CommonJS, script tags, TypeScript and a bundler
 npm run test:coverage # coverage report in coverage/lcov.info
 ```
 

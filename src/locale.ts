@@ -29,7 +29,7 @@ export function canonicalLocale(locale: string): string {
   try {
     return Intl.getCanonicalLocales(locale)[0] ?? 'en'
   } catch {
-    throw new RangeError(`naal: invalid locale "${locale}"`)
+    throw new RangeError(`neram: invalid locale "${locale}"`)
   }
 }
 
@@ -105,7 +105,7 @@ export function ordinal(n: number, locale: string): string {
   return `${n}${EN_SUFFIX[pr.select(n)] ?? 'th'}`
 }
 
-/** Anything with Day.js-style `month()` / `day()` getters: a naal value, or a Day.js one. */
+/** Anything with Day.js-style `month()` / `day()` getters: a neram value, or a Day.js one. */
 export interface MonthOf {
   month(): number
 }
@@ -117,7 +117,7 @@ export interface WeekdayOf {
  * The public, Day.js-compatible view of a locale. Lists come back as fresh arrays, so callers cannot
  * change the shared cache; pass a date to get the single name for that date instead.
  */
-export interface NaalLocaleData {
+export interface NeramLocaleData {
   /** The canonical locale name, e.g. "en-GB". */
   readonly name: string
   /** 0 = Sunday … 6 = Saturday. */
@@ -140,9 +140,9 @@ export interface NaalLocaleData {
   week(): WeekInfo
 }
 
-const publicCache = new Map<string, NaalLocaleData>()
+const publicCache = new Map<string, NeramLocaleData>()
 
-export function publicLocaleData(locale: string): NaalLocaleData {
+export function publicLocaleData(locale: string): NeramLocaleData {
   let out = publicCache.get(locale)
   if (out) return out
   const d = localeData(locale)

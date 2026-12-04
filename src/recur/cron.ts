@@ -1,15 +1,15 @@
 import { daysInMonth } from '../calendar.ts'
-import { naal, type NaalInput } from '../naal.ts'
+import { neram, type NeramInput } from '../neram.ts'
 import { normalizeZone, utcFromParts, wallOfMs, wallToEpoch } from '../zone.ts'
 import { Schedule } from './schedule.ts'
 
 export interface CronOptions {
-  /** Zone the expression is read in. Default: naal's default zone (local). */
+  /** Zone the expression is read in. Default: neram's default zone (local). */
   tz?: string
   /** Ignore occurrences before this. Also where all() starts (default: now). */
-  start?: NaalInput
+  start?: NeramInput
   /** Last allowed occurrence (inclusive). */
-  end?: NaalInput
+  end?: NeramInput
 }
 
 const MACROS: Record<string, string> = {
@@ -49,14 +49,14 @@ function parseField(src: string, name: string, min: number, max: number, names?:
     const up = s.toUpperCase()
     const i = names ? names.indexOf(up) : -1
     const n = i >= 0 ? i + (names === MONTHS ? 1 : 0) : Number(s)
-    if (!/^\d+$/.test(s) && i < 0) throw new RangeError(`naal: invalid cron ${name} "${s}"`)
+    if (!/^\d+$/.test(s) && i < 0) throw new RangeError(`neram: invalid cron ${name} "${s}"`)
     return n
   }
   for (const part of src.split(',')) {
-    if (!part) throw new RangeError(`naal: empty item in cron ${name}`)
+    if (!part) throw new RangeError(`neram: empty item in cron ${name}`)
     const [range, stepStr] = part.split('/')
     const step = stepStr === undefined ? 1 : Number(stepStr)
-    if (!Number.isInteger(step) || step < 1) throw new RangeError(`naal: invalid cron step "${part}"`)
+    if (!Number.isInteger(step) || step < 1) throw new RangeError(`neram: invalid cron step "${part}"`)
     let lo: number, hi: number
     if (range === '*' || range === '?') {
       lo = min
@@ -70,7 +70,7 @@ function parseField(src: string, name: string, min: number, max: number, names?:
       hi = stepStr === undefined ? lo : max
     }
     const span = (v: number) => {
-      if (v < min || v > max) throw new RangeError(`naal: cron ${name} value ${v} is out of range ${min}-${max}`)
+      if (v < min || v > max) throw new RangeError(`neram: cron ${name} value ${v} is out of range ${min}-${max}`)
     }
     span(lo)
     span(hi)
@@ -114,11 +114,11 @@ export class Cron extends Schedule {
   constructor(expression: string, opts: CronOptions = {}) {
     super()
     this.expression = expression.trim()
-    this.tz = normalizeZone(opts.tz ?? naal().timezone())
+    this.tz = normalizeZone(opts.tz ?? neram().timezone())
     const expanded = MACROS[this.expression.toLowerCase()] ?? this.expression
     const parts = expanded.split(/\s+/)
     if (parts.length !== 5 && parts.length !== 6) {
-      throw new RangeError(`naal: cron needs 5 or 6 fields, got ${parts.length} in "${expression}"`)
+      throw new RangeError(`neram: cron needs 5 or 6 fields, got ${parts.length} in "${expression}"`)
     }
     this.hasSeconds = parts.length === 6
     const [sec, min, hour, dom, month, dow] = this.hasSeconds ? parts : ['0', ...parts]
@@ -135,13 +135,13 @@ export class Cron extends Schedule {
       let m: RegExpExecArray | null
       if (up === 'L') this.#domX.last.push(0)
       else if ((m = /^L-(\d+)$/.exec(up))) {
-        if (Number(m[1]) > 30) throw new RangeError(`naal: invalid cron day of month "${item}" (L-n needs n from 0 to 30)`)
+        if (Number(m[1]) > 30) throw new RangeError(`neram: invalid cron day of month "${item}" (L-n needs n from 0 to 30)`)
         this.#domX.last.push(Number(m[1]))
       }
       else if (up === 'LW') this.#domX.lastWeekday = true
       else if ((m = /^(\d+)W$/.exec(up))) {
         const n = Number(m[1])
-        if (n < 1 || n > 31) throw new RangeError(`naal: invalid cron day of month "${item}" (nW needs n from 1 to 31)`)
+        if (n < 1 || n > 31) throw new RangeError(`neram: invalid cron day of month "${item}" (nW needs n from 1 to 31)`)
         this.#domX.nearestWeekday.push(n)
       }
       else domPlain.push(item)
@@ -156,7 +156,7 @@ export class Cron extends Schedule {
       const dayNum = (s: string) => {
         const i = DAYS.indexOf(s)
         const n = i >= 0 ? i : Number(s)
-        if (!Number.isInteger(n) || n < 0 || n > 7) throw new RangeError(`naal: invalid cron weekday "${s}"`)
+        if (!Number.isInteger(n) || n < 0 || n > 7) throw new RangeError(`neram: invalid cron weekday "${s}"`)
         return n % 7
       }
       let m: RegExpExecArray | null
@@ -231,7 +231,7 @@ export class Cron extends Schedule {
     if (this.#startMs !== undefined) from = Math.max(from, this.#startMs)
     if (!Number.isFinite(from)) from = Date.now()
     const unit = this.hasSeconds ? 1000 : 60000
-    const w = naal(from, { zone: this.tz })
+    const w = neram(from, { zone: this.tz })
     const [y, M, D, h, m, s, ms] = w.toArray()
     // Start at the first whole unit at or after `from`.
     let cur = utcFromParts(y, M, D, h, m, this.hasSeconds ? s : 0)

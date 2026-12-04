@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
-const dist = !!process.env.NAAL_DIST
+const dist = !!process.env.NERAM_DIST
 const entry = (p: string) => pathToFileURL(join(root, dist ? `dist/${p}.js` : `src/${p}.ts`)).href
 
 const readme = readFileSync(join(root, 'README.md'), 'utf8')
@@ -53,11 +53,11 @@ function toModule(code: string, startLine: number): string {
   }
   return out
     .join('\n')
-    .replace(/from 'naaljs\/recur'/g, `from '${entry('recur/index')}'`)
-    .replace(/from 'naaljs'/g, `from '${entry('index')}'`)
+    .replace(/from 'neramjs\/recur'/g, `from '${entry('recur/index')}'`)
+    .replace(/from 'neramjs'/g, `from '${entry('index')}'`)
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'naal-readme-'))
+const dir = mkdtempSync(join(tmpdir(), 'neram-readme-'))
 process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
 
 let checks = 0
@@ -69,7 +69,7 @@ let checks = 0
   } catch (e) {
     throw new Error(`README line ${line}: \`${src}\` threw ${(e as Error).message}`)
   }
-  // Compare plain values: naal values in an expectation are not expected; strings/numbers/arrays/objects are.
+  // Compare plain values: neram values in an expectation are not expected; strings/numbers/arrays/objects are.
   assert.deepStrictEqual(JSON.parse(JSON.stringify(actual)), expected, `README line ${line}: \`${src}\``)
 }
 

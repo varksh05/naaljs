@@ -4,6 +4,9 @@
 
 First release.
 
+- Ships as ESM and CommonJS. `require('neramjs')` returns the `neram` function, as `require('dayjs')` does, and
+  `require('neramjs/recur')` shares its copy. TypeScript types cover both, plus script-tag builds (`window.neram`).
+
 - Day.js-compatible, immutable API: parse, get/set, add/subtract, startOf/endOf, diff, comparisons.
 - IANA time zones and fixed offsets with DST handling that follows Temporal's "compatible" rule.
 - Every `Intl` locale for names, localized formats (`L`…`LLLL`), week start and weekend.
@@ -13,19 +16,19 @@ First release.
 - Business days with holidays and locale weekends.
 - ISO and locale week numbers, quarters, day of year, `round`, `clamp`, `durationTo`.
 - RFC 9557 strings (`…+05:30[Asia/Kolkata]`) and Temporal interop.
-- Day.js-style plugins via `naal.extend`.
-- Day.js-compatible `localeData`: `naal.localeData(locale?)` and `d.localeData()` with `months()`,
+- Day.js-style plugins via `neram.extend`.
+- Day.js-compatible `localeData`: `neram.localeData(locale?)` and `d.localeData()` with `months()`,
   `monthsShort()`, `weekdays()`, `weekdaysShort()`, `weekdaysMin()` (pass a date for that date's name),
   `firstDayOfWeek()`, `meridiem()`, `ordinal()` and `week()`.
-- `naaljs/recur`: RFC 5545 recurrence rules (RRULE, RDATE, EXDATE, all-day events) and cron schedules
+- `neramjs/recur`: RFC 5545 recurrence rules (RRULE, RDATE, EXDATE, all-day events) and cron schedules
   (5/6 fields, Quartz `L`/`W`/`#`), evaluated in any IANA zone with DST-safe wall-clock times. Query with
   `between`, `after`, `before`, `take`, `instances` (start/end for calendar views), and choose the output
-  format: ISO, zoned ISO, local, epoch, Date, Naal or a database-ready record. Rules serialise to RFC 5545
+  format: ISO, zoned ISO, local, epoch, Date, Neram or a database-ready record. Rules serialise to RFC 5545
   text or JSON and load back unchanged.
 - Same results on server and browser: week rules (first day, weekend, week numbers) come from a built-in
   CLDR 48 table instead of `Intl.Locale#getWeekInfo`; Unicode spaces in localized output are normalized to
-  plain spaces (`naal.config({ normalizeSpaces })`); relative time, lists and durations fall back to English
-  where Intl lacks them; `naal.environment()` reports ICU/CLDR/tz versions and Intl features.
+  plain spaces (`neram.config({ normalizeSpaces })`); relative time, lists and durations fall back to English
+  where Intl lacks them; `neram.environment()` reports ICU/CLDR/tz versions and Intl features.
 - Strict validation: impossible dates in objects and arrays, offsets beyond ±23:59 and empty zone names are rejected;
   `range()`, business days, durations, rule options and query limits reject values that cannot work instead of
   silently returning wrong results. Invalid durations (`isValid()`), symmetric rounding of fractional calendar

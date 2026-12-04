@@ -125,7 +125,7 @@ export function parseString(str: string): Parsed {
 }
 
 // ---------------------------------------------------------------------------
-// Custom formats: naal('04/12/2026 3:15 PM', 'DD/MM/YYYY h:mm A')
+// Custom formats: neram('04/12/2026 3:15 PM', 'DD/MM/YYYY h:mm A')
 // ---------------------------------------------------------------------------
 
 const PARSE_TOKEN =

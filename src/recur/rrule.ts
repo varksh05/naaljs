@@ -1,7 +1,7 @@
 import { civilFromDays, dayOfYear, daysInMonth, daysInYear, weekOfYear, weeksInYear } from '../calendar.ts'
 import { formatList } from '../intl.ts'
 import { localeData, ordinal } from '../locale.ts'
-import { Naal, naal, type NaalInput } from '../naal.ts'
+import { Neram, neram, type NeramInput } from '../neram.ts'
 import { normalizeZone, utcFromParts, wallOfMs, wallToEpoch, type Wall } from '../zone.ts'
 import { Schedule } from './schedule.ts'
 
@@ -19,10 +19,10 @@ type OneOrMany<T> = T | T[]
 export interface RRuleOptions {
   freq: Frequency | Uppercase<Frequency>
   /** First occurrence. A string without an offset is a wall time in `tz`. */
-  dtstart: NaalInput
+  dtstart: NeramInput
   /**
    * Zone the rule repeats in, so "9:00 every Monday" stays 9:00 across DST.
-   * Default: the dtstart's zone if it is a Naal, otherwise naal's default zone.
+   * Default: the dtstart's zone if it is a Neram, otherwise neram's default zone.
    */
   tz?: string
   /** Date-only events: occurrences are calendar days. */
@@ -30,7 +30,7 @@ export interface RRuleOptions {
   interval?: number
   count?: number
   /** Last allowed occurrence (inclusive). A date-only string means the end of that day. */
-  until?: NaalInput
+  until?: NeramInput
   /** First day of the week for WEEKLY rules and BYWEEKNO. Default MO (RFC 5545). */
   wkst?: Weekday
   /** 1-12, as in RFC 5545 (not 0-11) */
@@ -44,9 +44,9 @@ export interface RRuleOptions {
   bySecond?: OneOrMany<number>
   bySetPos?: OneOrMany<number>
   /** Extra occurrences (RDATE). */
-  rdate?: NaalInput[]
+  rdate?: NeramInput[]
   /** Cancelled occurrences (EXDATE). All-day rules match by date; timed rules by exact instant. */
-  exdate?: NaalInput[]
+  exdate?: NeramInput[]
 }
 
 /** The rule as plain JSON: dates are RFC 9557 strings, ready to store. */
@@ -112,7 +112,7 @@ const list = (v: OneOrMany<number> | undefined, name: string, min: number, max: 
   const arr = (Array.isArray(v) ? v : [v]).map(Number)
   for (const n of arr) {
     if (!Number.isInteger(n) || Math.abs(n) > max || (min >= 0 && n < min) || (!zero && n === 0) || (min < 0 && n < min)) {
-      throw new RangeError(`naal: ${name} value ${n} is out of range`)
+      throw new RangeError(`neram: ${name} value ${n} is out of range`)
     }
   }
   return arr.length ? [...new Set(arr)].sort((a, b) => a - b) : undefined
@@ -121,13 +121,13 @@ const list = (v: OneOrMany<number> | undefined, name: string, min: number, max: 
 function parseByDay(v: ByDay): DayRule {
   if (typeof v === 'object') {
     const w = WEEKDAYS.indexOf(v.day.toUpperCase() as Weekday)
-    if (w < 0) throw new RangeError(`naal: invalid weekday "${v.day}"`)
+    if (w < 0) throw new RangeError(`neram: invalid weekday "${v.day}"`)
     return { w, n: v.n ?? 0 }
   }
   const m = /^([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)$/i.exec(v.trim())
-  if (!m) throw new RangeError(`naal: invalid BYDAY "${v}"`)
+  if (!m) throw new RangeError(`neram: invalid BYDAY "${v}"`)
   const n = m[1] ? Number(m[1]) : 0
-  if (Math.abs(n) > 53) throw new RangeError(`naal: invalid BYDAY "${v}"`)
+  if (Math.abs(n) > 53) throw new RangeError(`neram: invalid BYDAY "${v}"`)
   return { w: WEEKDAYS.indexOf(m[2].toUpperCase() as Weekday), n }
 }
 
@@ -162,15 +162,15 @@ export class RRule extends Schedule {
     for (const key of Object.keys(opts)) {
       if (!OPTION_KEYS.has(key)) {
         const hint = [...OPTION_KEYS].find((k) => k.toLowerCase() === key.toLowerCase())
-        throw new RangeError(`naal: unknown rrule option "${key}"${hint ? `; did you mean "${hint}"?` : ''}`)
+        throw new RangeError(`neram: unknown rrule option "${key}"${hint ? `; did you mean "${hint}"?` : ''}`)
       }
     }
     const freq = FREQS.indexOf(String(opts.freq).toLowerCase() as Frequency)
-    if (freq < 0) throw new RangeError(`naal: invalid freq "${opts.freq}"`)
-    if (opts.dtstart === undefined || opts.dtstart === null) throw new RangeError('naal: dtstart is required')
+    if (freq < 0) throw new RangeError(`neram: invalid freq "${opts.freq}"`)
+    if (opts.dtstart === undefined || opts.dtstart === null) throw new RangeError('neram: dtstart is required')
 
-    let start = opts.tz ? naal(opts.dtstart, { zone: opts.tz }) : naal(opts.dtstart)
-    if (!start.isValid()) throw new RangeError(`naal: invalid dtstart ${JSON.stringify(opts.dtstart)}`)
+    let start = opts.tz ? neram(opts.dtstart, { zone: opts.tz }) : neram(opts.dtstart)
+    if (!start.isValid()) throw new RangeError(`neram: invalid dtstart ${JSON.stringify(opts.dtstart)}`)
     this.tz = normalizeZone(opts.tz ?? start.timezone())
     this.allDay = opts.allDay ?? false
     start = start.tz(this.tz).millisecond(0)
@@ -182,23 +182,23 @@ export class RRule extends Schedule {
     this.#dtMs = start.valueOf()
 
     const interval = opts.interval ?? 1
-    if (!Number.isInteger(interval) || interval < 1) throw new RangeError('naal: interval must be a positive integer')
+    if (!Number.isInteger(interval) || interval < 1) throw new RangeError('neram: interval must be a positive integer')
     if (opts.count !== undefined && (!Number.isInteger(opts.count) || opts.count < 1)) {
-      throw new RangeError('naal: count must be a positive integer')
+      throw new RangeError('neram: count must be a positive integer')
     }
     if (opts.count !== undefined && opts.until !== undefined && opts.until !== null) {
-      throw new RangeError('naal: use count or until, not both (RFC 5545)')
+      throw new RangeError('neram: use count or until, not both (RFC 5545)')
     }
     let wkst = 1
     if (opts.wkst) {
       wkst = WEEKDAYS.indexOf(opts.wkst.toUpperCase() as Weekday)
-      if (wkst < 0) throw new RangeError(`naal: invalid wkst "${opts.wkst}"`)
+      if (wkst < 0) throw new RangeError(`neram: invalid wkst "${opts.wkst}"`)
     }
 
     let untilMs: number | undefined
     if (opts.until !== undefined && opts.until !== null) {
-      const u = naal(opts.until, { zone: this.tz })
-      if (!u.isValid()) throw new RangeError(`naal: invalid until ${JSON.stringify(opts.until)}`)
+      const u = neram(opts.until, { zone: this.tz })
+      if (!u.isValid()) throw new RangeError(`neram: invalid until ${JSON.stringify(opts.until)}`)
       untilMs = (this.allDay || isDateOnly(opts.until) ? u.endOf('day') : u).valueOf()
     }
 
@@ -206,10 +206,10 @@ export class RRule extends Schedule {
     if (byDay?.some((r) => r.n !== 0)) {
       // RFC 5545: "1MO" (first Monday) only means something within a month or a year.
       if (freq !== MONTHLY && freq !== YEARLY) {
-        throw new RangeError(`naal: byDay with a number ("1MO", "-1FR") needs freq 'monthly' or 'yearly'`)
+        throw new RangeError(`neram: byDay with a number ("1MO", "-1FR") needs freq 'monthly' or 'yearly'`)
       }
       if (freq === YEARLY && opts.byWeekNo !== undefined) {
-        throw new RangeError('naal: byDay with a number cannot be combined with byWeekNo (RFC 5545)')
+        throw new RangeError('neram: byDay with a number cannot be combined with byWeekNo (RFC 5545)')
       }
     }
 
@@ -253,9 +253,9 @@ export class RRule extends Schedule {
     }
     this.#eff = e
 
-    const toMs = (d: NaalInput) => {
-      const n = naal(d, { zone: this.tz })
-      if (!n.isValid()) throw new RangeError(`naal: invalid date ${JSON.stringify(d)}`)
+    const toMs = (d: NeramInput) => {
+      const n = neram(d, { zone: this.tz })
+      if (!n.isValid()) throw new RangeError(`neram: invalid date ${JSON.stringify(d)}`)
       return (this.allDay ? n.startOf('day') : n.millisecond(0)).valueOf()
     }
     this.#exdates = new Set((opts.exdate ?? []).map(toMs))
@@ -275,8 +275,8 @@ export class RRule extends Schedule {
   }
 
   /** The first occurrence's start, in the rule's zone. */
-  get dtstart(): Naal {
-    return naal(this.#dtMs, { zone: this.tz })
+  get dtstart(): Neram {
+    return neram(this.#dtMs, { zone: this.tz })
   }
 
   // -- expansion -------------------------------------------------------------
@@ -402,7 +402,7 @@ export class RRule extends Schedule {
   #seek(fromMs: number): number {
     const e = this.#eff
     const dt = this.#dt
-    const target = naal(fromMs - 2 * DAY, { zone: this.tz })
+    const target = neram(fromMs - 2 * DAY, { zone: this.tz })
     const [ty, tM, tD, th, tm, ts] = target.toArray()
     const iv = e.interval
     let p: number
@@ -430,7 +430,7 @@ export class RRule extends Schedule {
     const times = e.freq < HOURLY ? this.#times() : []
     const seeking = e.count === undefined && Number.isFinite(fromMs) && fromMs > this.#dtMs
     let p = seeking ? this.#seek(fromMs) : 0
-    let lastHitYear = seeking ? naal(fromMs, { zone: this.tz }).year() : this.#dt.y
+    let lastHitYear = seeking ? neram(fromMs, { zone: this.tz }).year() : this.#dt.y
     let emitted = 0
     let lastInst = -Infinity
 
@@ -483,7 +483,7 @@ export class RRule extends Schedule {
   // -- serialisation ---------------------------------------------------------
 
   #ical(ms: number): string {
-    const d = naal(ms, { zone: this.tz })
+    const d = neram(ms, { zone: this.tz })
     if (this.allDay) return d.format('YYYYMMDD')
     if (this.tz === 'UTC') return d.format('YYYYMMDD[T]HHmmss[Z]')
     return d.format('YYYYMMDD[T]HHmmss')
@@ -501,7 +501,7 @@ export class RRule extends Schedule {
     if (o.interval !== 1) parts.push(`INTERVAL=${o.interval}`)
     if (o.count !== undefined) parts.push(`COUNT=${o.count}`)
     if (o.untilMs !== undefined) {
-      const u = naal(o.untilMs, { zone: this.allDay ? this.tz : 'UTC' })
+      const u = neram(o.untilMs, { zone: this.allDay ? this.tz : 'UTC' })
       parts.push(`UNTIL=${this.allDay ? u.format('YYYYMMDD') : u.format('YYYYMMDD[T]HHmmss[Z]')}`)
     }
     if (o.wkstGiven) parts.push(`WKST=${WEEKDAYS[o.wkst]}`)
@@ -535,7 +535,7 @@ export class RRule extends Schedule {
   toJSON(): RRuleJSON {
     const o = this.#o
     const z = (ms: number) => {
-      const d = naal(ms, { zone: this.tz })
+      const d = neram(ms, { zone: this.tz })
       return this.allDay ? d.format('YYYY-MM-DD') : d.toZonedISOString()
     }
     const out: RRuleJSON = { freq: FREQS[o.freq], dtstart: z(this.#dtMs), tz: this.tz }
@@ -608,11 +608,11 @@ export class RRule extends Schedule {
       const e = this.#eff
       const times = this.#times().slice(0, 6).map((t) => {
         const ms = utcFromParts(2000, 0, 1) + t
-        return naal(ms, { zone: 'UTC', locale }).format(e.bySecond!.some((s) => s) ? 'LTS' : 'LT')
+        return neram(ms, { zone: 'UTC', locale }).format(e.bySecond!.some((s) => s) ? 'LTS' : 'LT')
       })
       text += ` at ${listFmt(times)}`
     }
-    if (o.untilMs !== undefined) text += ` until ${naal(o.untilMs, { zone: this.tz, locale }).format('LL')}`
+    if (o.untilMs !== undefined) text += ` until ${neram(o.untilMs, { zone: this.tz, locale }).format('LL')}`
     if (o.count !== undefined) text += `, ${o.count} time${o.count === 1 ? '' : 's'}`
     return text
   }
@@ -624,13 +624,13 @@ export class RRule extends Schedule {
 
 const ICAL_DATE = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/i
 
-function icalDate(v: string, tz: string | undefined): { value: Naal; dateOnly: boolean; utc: boolean } {
+function icalDate(v: string, tz: string | undefined): { value: Neram; dateOnly: boolean; utc: boolean } {
   const m = ICAL_DATE.exec(v.trim())
-  if (!m) throw new RangeError(`naal: invalid iCalendar date "${v}"`)
+  if (!m) throw new RangeError(`neram: invalid iCalendar date "${v}"`)
   const dateOnly = !m[4]
   const iso = dateOnly ? `${m[1]}-${m[2]}-${m[3]}` : `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}`
   const utc = !!m[7]
-  const value = utc ? naal(`${iso}Z`, { zone: tz ?? 'UTC' }) : naal(iso, { zone: tz ?? 'UTC' })
+  const value = utc ? neram(`${iso}Z`, { zone: tz ?? 'UTC' }) : neram(iso, { zone: tz ?? 'UTC' })
   return { value, dateOnly, utc }
 }
 
@@ -643,8 +643,8 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
   const opts: Partial<RRuleOptions> = {}
   let tz = defaults.tz
   let sawRule = false
-  const rdate: NaalInput[] = []
-  const exdate: NaalInput[] = []
+  const rdate: NeramInput[] = []
+  const exdate: NeramInput[] = []
   const dated: { name: string; params: Record<string, string>; values: string[] }[] = []
 
   for (const line of lines) {
@@ -661,11 +661,11 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
     const N = name.toUpperCase()
 
     if (N === 'RRULE') {
-      if (sawRule) throw new RangeError('naal: only one RRULE per rule is supported; use several rules for more')
+      if (sawRule) throw new RangeError('neram: only one RRULE per rule is supported; use several rules for more')
       sawRule = true
       for (const part of value.split(';').filter(Boolean)) {
         const eq = part.indexOf('=')
-        if (eq < 1) throw new RangeError(`naal: invalid RRULE part "${part}"`)
+        if (eq < 1) throw new RangeError(`neram: invalid RRULE part "${part}"`)
         const k = part.slice(0, eq).toUpperCase()
         const v = part.slice(eq + 1)
         const nums = () => v.split(',').map(Number)
@@ -686,7 +686,7 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
           case 'BYSETPOS': opts.bySetPos = nums(); break
           default:
             if (k.startsWith('X-')) break // extensions are allowed and ignored
-            throw new RangeError(`naal: unsupported RRULE part "${k}"`)
+            throw new RangeError(`neram: unsupported RRULE part "${k}"`)
         }
       }
     } else if (N === 'DTSTART' || N === 'RDATE' || N === 'EXDATE') {
@@ -711,14 +711,14 @@ export function parseRRule(text: string, defaults: Partial<RRuleOptions> = {}): 
     const parsed = icalDate(opts.until, tz)
     opts.until = parsed.dateOnly ? parsed.value.format('YYYY-MM-DD') : parsed.value
   }
-  if (!sawRule && !defaults.freq) throw new RangeError('naal: no RRULE found')
-  if (sawRule && opts.freq === undefined && !defaults.freq) throw new RangeError('naal: RRULE has no FREQ')
+  if (!sawRule && !defaults.freq) throw new RangeError('neram: no RRULE found')
+  if (sawRule && opts.freq === undefined && !defaults.freq) throw new RangeError('neram: RRULE has no FREQ')
 
   const merged = { ...opts, ...defaults } as RRuleOptions
   if (tz) merged.tz = tz
   if (rdate.length || defaults.rdate) merged.rdate = [...rdate, ...(defaults.rdate ?? [])]
   if (exdate.length || defaults.exdate) merged.exdate = [...exdate, ...(defaults.exdate ?? [])]
-  if (merged.dtstart === undefined) throw new RangeError('naal: no DTSTART; pass { dtstart } as the second argument')
+  if (merged.dtstart === undefined) throw new RangeError('neram: no DTSTART; pass { dtstart } as the second argument')
   return merged
 }
 

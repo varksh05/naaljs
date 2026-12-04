@@ -42,7 +42,7 @@ export function normalizeUnit(u: string | undefined): Unit | undefined {
   const lower = u.toLowerCase().replace(/s$/, '')
   if (lower === 'isoweek') return 'isoWeek'
   if (LONG.has(lower)) return lower as Unit
-  throw new RangeError(`naal: unknown unit "${u}"`)
+  throw new RangeError(`neram: unknown unit "${u}"`)
 }
 
 export const MS_SECOND = 1000

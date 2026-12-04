@@ -1,6 +1,6 @@
 /**
  * Simulates an older / slimmer runtime (some browsers, React Native, small-ICU Node builds) by
- * removing Intl features before naal loads, and by making Intl emit U+202F before AM/PM the way
+ * removing Intl features before neram loads, and by making Intl emit U+202F before AM/PM the way
  * ICU 72+ does. Week rules, dates and stored formats must come out exactly as on a full runtime.
  *
  * Node runs each test file in its own process, so this cannot leak into the other suites.
@@ -27,15 +27,15 @@ Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
   },
 })
 
-const base = process.env.NAAL_DIST ? '../dist' : '../src'
-const { naal }: typeof import('../src/index.ts') = await import(`${base}/index${process.env.NAAL_DIST ? '.js' : '.ts'}`)
-const { rrule }: typeof import('../src/recur/index.ts') = await import(`${base}/recur/index${process.env.NAAL_DIST ? '.js' : '.ts'}`)
+const base = process.env.NERAM_DIST ? '../dist' : '../src'
+const { neram }: typeof import('../src/index.ts') = await import(`${base}/index${process.env.NERAM_DIST ? '.js' : '.ts'}`)
+const { rrule }: typeof import('../src/recur/index.ts') = await import(`${base}/recur/index${process.env.NERAM_DIST ? '.js' : '.ts'}`)
 
 describe('degraded Intl: same answers as a full runtime', () => {
-  const d = naal.utc('2026-12-04T14:30')
+  const d = neram.utc('2026-12-04T14:30')
 
   test('the simulation is active', () => {
-    const env = naal.environment()
+    const env = neram.environment()
     assert.equal(env.features.relativeTimeFormat, false)
     assert.equal(env.features.listFormat, false)
     assert.equal(typeof (new Intl.Locale('en-GB') as unknown as Record<string, unknown>).getWeekInfo, 'undefined')
@@ -47,17 +47,17 @@ describe('degraded Intl: same answers as a full runtime', () => {
     assert.equal(d.locale('fa').startOf('week').format('d DD'), '6 28') // Saturday
     assert.equal(d.locale('ar-SA').isWeekend(), true) // Friday
     assert.equal(d.locale('de').week(), 49)
-    assert.equal(naal.utc('2027-01-01').week(), 1)
+    assert.equal(neram.utc('2027-01-01').week(), 1)
     assert.equal(d.locale('en-US-u-fw-mon').startOf('week').format('ddd DD'), 'Mon 30')
   })
 
   test('U+202F is normalized to a plain space', () => {
     assert.equal(d.format('LT'), '2:30 PM')
-    naal.config({ normalizeSpaces: false })
+    neram.config({ normalizeSpaces: false })
     try {
       assert.equal(d.format('LT'), '2:30\u202fPM')
     } finally {
-      naal.config({ normalizeSpaces: true })
+      neram.config({ normalizeSpaces: true })
     }
   })
 
@@ -65,16 +65,16 @@ describe('degraded Intl: same answers as a full runtime', () => {
     assert.equal(d.subtract(3, 'hour').from(d), '3 hours ago')
     assert.equal(d.subtract(1, 'day').from(d), 'yesterday')
     assert.equal(d.add(2, 'minute').from(d), 'in 2 minutes')
-    assert.equal(naal.duration({ hours: 1, minutes: 30 }).toLocaleString('en'), '1 hour, 30 minutes')
-    assert.equal(naal.duration(2, 'hours').humanize(true), 'in 2 hours')
+    assert.equal(neram.duration({ hours: 1, minutes: 30 }).toLocaleString('en'), '1 hour, 30 minutes')
+    assert.equal(neram.duration(2, 'hours').humanize(true), 'in 2 hours')
     assert.equal(d.add(1, 'day').hour(15).minute(0).calendar(d), 'Tomorrow at 3:00 PM')
   })
 
   test('stored formats and recurrence are unaffected', () => {
-    assert.equal(naal('2026-12-04T09:00Z').tz('Asia/Kolkata').toZonedISOString(), '2026-12-04T14:30:00+05:30[Asia/Kolkata]')
+    assert.equal(neram('2026-12-04T09:00Z').tz('Asia/Kolkata').toZonedISOString(), '2026-12-04T14:30:00+05:30[Asia/Kolkata]')
     const r = rrule({ freq: 'monthly', byDay: ['MO', 'TU', 'WE', 'TH', 'FR'], bySetPos: -1, dtstart: '2026-12-01 18:00', tz: 'Asia/Kolkata', count: 3 })
     assert.deepEqual(r.all({ as: 'iso' }), ['2026-12-31T12:30:00.000Z', '2027-01-29T12:30:00.000Z', '2027-02-26T12:30:00.000Z'])
     assert.equal(r.toText(), 'every month on the last weekday at 6:00 PM, 3 times')
-    assert.deepEqual(naal.zones(), [])
+    assert.deepEqual(neram.zones(), [])
   })
 })

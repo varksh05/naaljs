@@ -5,16 +5,16 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
-// NAAL_DIST=1 runs the same suite against the compiled package in dist/.
-const core: typeof import('../src/index.ts') = await import(process.env.NAAL_DIST ? '../dist/index.js' : '../src/index.ts')
+// NERAM_DIST=1 runs the same suite against the compiled package in dist/.
+const core: typeof import('../src/index.ts') = await import(process.env.NERAM_DIST ? '../dist/index.js' : '../src/index.ts')
 const recur: typeof import('../src/recur/index.ts') = await import(
-  process.env.NAAL_DIST ? '../dist/recur/index.js' : '../src/recur/index.ts'
+  process.env.NERAM_DIST ? '../dist/recur/index.js' : '../src/recur/index.ts'
 )
-const { naal } = core
+const { neram } = core
 const { rrule, cron } = recur
 
 const NY = 'America/New_York'
-const u = (s: string) => naal.utc(s)
+const u = (s: string) => neram.utc(s)
 const ymd = (d: { format(f: string): string }) => d.format('YYYY-MM-DD')
 const invalid = (d: { isValid(): boolean }) => assert.equal(d.isValid(), false)
 
@@ -93,59 +93,59 @@ describe('start and end of units', () => {
 
 describe('daylight saving time', () => {
   test('skipped wall time moves forward; repeated wall time takes the earlier instant', () => {
-    assert.equal(naal.tz('2026-03-08 02:30', NY).format('HH:mm Z'), '03:30 -04:00')
-    assert.equal(naal.tz('2026-11-01 01:30', NY).format('HH:mm Z'), '01:30 -04:00')
+    assert.equal(neram.tz('2026-03-08 02:30', NY).format('HH:mm Z'), '03:30 -04:00')
+    assert.equal(neram.tz('2026-11-01 01:30', NY).format('HH:mm Z'), '01:30 -04:00')
   })
   test('days keep the clock time; hours are elapsed time', () => {
-    const d = naal.tz('2026-03-07 09:00', NY)
+    const d = neram.tz('2026-03-07 09:00', NY)
     assert.equal(d.add(1, 'day').format('MM-DD HH:mm'), '03-08 09:00')
     assert.equal(d.add(24, 'hour').format('MM-DD HH:mm'), '03-08 10:00')
-    assert.equal(naal.tz('2026-11-01 01:30', NY).add(1, 'hour').format('HH:mm Z'), '01:30 -05:00')
+    assert.equal(neram.tz('2026-11-01 01:30', NY).add(1, 'hour').format('HH:mm Z'), '01:30 -05:00')
   })
   test('the spring-forward day is 23 hours and still one day', () => {
-    const day = naal.tz('2026-03-08 12:00', NY)
+    const day = neram.tz('2026-03-08 12:00', NY)
     assert.equal(day.startOf('day').format('HH:mm Z'), '00:00 -05:00')
     assert.equal(day.endOf('day').format('HH:mm Z'), '23:59 -04:00')
     assert.equal(day.add(1, 'day').startOf('day').diff(day.startOf('day'), 'hour'), 23)
-    assert.equal(naal.tz('2026-03-09', NY).diff(naal.tz('2026-03-08', NY), 'day'), 1)
+    assert.equal(neram.tz('2026-03-09', NY).diff(neram.tz('2026-03-08', NY), 'day'), 1)
   })
   test('unusual zones: 30-minute DST, midnight DST, +14:00', () => {
-    assert.equal(naal.tz('2026-10-04 02:15', 'Australia/Lord_Howe').format('HH:mm Z'), '02:45 +11:00')
-    assert.equal(naal.tz('2026-09-06 00:00', 'America/Santiago').format('HH:mm Z'), '01:00 -03:00')
-    assert.equal(naal('2026-12-04T00:00:00Z').tz('Pacific/Kiritimati').format('YYYY-MM-DD HH:mm Z'), '2026-12-04 14:00 +14:00')
+    assert.equal(neram.tz('2026-10-04 02:15', 'Australia/Lord_Howe').format('HH:mm Z'), '02:45 +11:00')
+    assert.equal(neram.tz('2026-09-06 00:00', 'America/Santiago').format('HH:mm Z'), '01:00 -03:00')
+    assert.equal(neram('2026-12-04T00:00:00Z').tz('Pacific/Kiritimati').format('YYYY-MM-DD HH:mm Z'), '2026-12-04 14:00 +14:00')
   })
   test('comparisons use the instant, whatever the offsets', () => {
-    assert.ok(naal('2026-12-04T10:00:00+05:30').isSame('2026-12-04T04:30:00Z'))
-    assert.ok(naal('2026-12-04T10:00:00+05:30').isBefore('2026-12-04T04:31:00Z'))
-    assert.ok(naal('2026-12-04T23:00:00Z').tz('Asia/Tokyo').isSame(naal('2026-12-05T01:00:00Z'), 'day'))
+    assert.ok(neram('2026-12-04T10:00:00+05:30').isSame('2026-12-04T04:30:00Z'))
+    assert.ok(neram('2026-12-04T10:00:00+05:30').isBefore('2026-12-04T04:31:00Z'))
+    assert.ok(neram('2026-12-04T23:00:00Z').tz('Asia/Tokyo').isSame(neram('2026-12-05T01:00:00Z'), 'day'))
   })
 })
 
 describe('invalid input gives an invalid value', () => {
   test('strings', () => {
     for (const s of ['2026-02-30', '2026-13-01', '2026-00-10', '2026-12-04T23:60', '2026-12-04T10:00:00+25:00', '', '   ', 'hello']) {
-      invalid(naal.utc(s))
+      invalid(neram.utc(s))
     }
     assert.equal(u('2026-12-04T24:00:00').toISOString(), '2026-12-05T00:00:00.000Z') // ISO 8601 end of day
-    invalid(naal('2026-12-04 10:00 +25:00', 'YYYY-MM-DD HH:mm Z'))
+    invalid(neram('2026-12-04 10:00 +25:00', 'YYYY-MM-DD HH:mm Z'))
   })
   test('numbers and other types', () => {
-    for (const v of [NaN, Infinity, -Infinity, 8.64e15 + 1, true, () => 1, 10n]) invalid(naal(v as never))
-    invalid(naal(null))
-    invalid(naal.unix(NaN))
+    for (const v of [NaN, Infinity, -Infinity, 8.64e15 + 1, true, () => 1, 10n]) invalid(neram(v as never))
+    invalid(neram(null))
+    invalid(neram.unix(NaN))
   })
   test('objects and arrays must hold real dates', () => {
-    assert.equal(naal.utc({ year: 2026, month: 1, date: 28, hour: 9 }).toISOString(), '2026-02-28T09:00:00.000Z')
-    assert.equal(naal.utc({ years: 2026, months: 1, days: 3 }).toISOString(), '2026-02-03T00:00:00.000Z')
+    assert.equal(neram.utc({ year: 2026, month: 1, date: 28, hour: 9 }).toISOString(), '2026-02-28T09:00:00.000Z')
+    assert.equal(neram.utc({ years: 2026, months: 1, days: 3 }).toISOString(), '2026-02-03T00:00:00.000Z')
     for (const o of [{}, { year: 2026, month: 12 }, { year: 2026, month: 1, date: 31 }, { yeer: 2026 }, { year: '2026' }, { year: 2026.5 }]) {
-      invalid(naal.utc(o as never))
+      invalid(neram.utc(o as never))
     }
-    invalid(naal.utc([]))
-    invalid(naal.utc([2026, 1, 31]))
-    invalid(naal.utc([2026, 0, 1, 24]))
+    invalid(neram.utc([]))
+    invalid(neram.utc([2026, 1, 31]))
+    invalid(neram.utc([2026, 0, 1, 24]))
   })
   test('invalid values propagate', () => {
-    const bad = naal('nope')
+    const bad = neram('nope')
     invalid(bad.add(1, 'day'))
     invalid(bad.tz('Asia/Tokyo'))
     invalid(bad.startOf('day'))
@@ -161,7 +161,7 @@ describe('invalid input gives an invalid value', () => {
     assert.equal(u('2026-01-01').from('nope'), 'Invalid Date')
     assert.equal(bad.durationTo('2026-01-01').isValid(), false)
     assert.throws(() => bad.toISOString(), RangeError)
-    assert.equal(naal.min('nope', 'x'), null)
+    assert.equal(neram.min('nope', 'x'), null)
   })
 })
 
@@ -177,25 +177,25 @@ describe('bad settings throw RangeError', () => {
   })
 })
 
-describe('naal.range', () => {
+describe('neram.range', () => {
   test('inclusive by default, exclusive on request, either direction', () => {
-    assert.equal(naal.range('2026-01-01', '2026-01-05').length, 5)
-    assert.equal(naal.range('2026-01-01', '2026-01-05', { exclusive: true }).length, 4)
-    assert.deepEqual(naal.range('2026-01-05', '2026-01-01', { step: 2 }).map((d) => d.date()), [5, 3, 1])
+    assert.equal(neram.range('2026-01-01', '2026-01-05').length, 5)
+    assert.equal(neram.range('2026-01-01', '2026-01-05', { exclusive: true }).length, 4)
+    assert.deepEqual(neram.range('2026-01-05', '2026-01-01', { step: 2 }).map((d) => d.date()), [5, 3, 1])
     assert.deepEqual(
-      naal.range('2026-01-01 00:00', '2026-01-01 01:00', { unit: 'hour', step: 0.5 }).map((d) => d.format('HH:mm')),
+      neram.range('2026-01-01 00:00', '2026-01-01 01:00', { unit: 'hour', step: 0.5 }).map((d) => d.format('HH:mm')),
       ['00:00', '00:30', '01:00'],
     )
   })
   test('invalid ends give an empty list', () => {
-    assert.deepEqual(naal.range('nope', '2026-01-05'), [])
+    assert.deepEqual(neram.range('nope', '2026-01-05'), [])
   })
   test('rejects steps that cannot work and lists that are too long', () => {
-    for (const step of [0, -1, NaN, Infinity]) assert.throws(() => naal.range('2026-01-01', '2026-01-05', { step }), RangeError)
-    assert.throws(() => naal.range('2026-01-01', '2026-01-05', { step: 0.5 }), /whole number of days/)
-    assert.throws(() => naal.range('1900-01-01', '2100-01-01', { unit: 'second' }), /more than 100000/)
-    assert.throws(() => naal.range('2026-01-01', '2026-01-10', { limit: 3 }), /more than 3/)
-    assert.equal(naal.range('2026-01-01', '2026-01-03', { limit: 3 }).length, 3)
+    for (const step of [0, -1, NaN, Infinity]) assert.throws(() => neram.range('2026-01-01', '2026-01-05', { step }), RangeError)
+    assert.throws(() => neram.range('2026-01-01', '2026-01-05', { step: 0.5 }), /whole number of days/)
+    assert.throws(() => neram.range('1900-01-01', '2100-01-01', { unit: 'second' }), /more than 100000/)
+    assert.throws(() => neram.range('2026-01-01', '2026-01-10', { limit: 3 }), /more than 3/)
+    assert.equal(neram.range('2026-01-01', '2026-01-03', { limit: 3 }).length, 3)
   })
 })
 
@@ -224,16 +224,16 @@ describe('business days', () => {
 
 describe('durations', () => {
   test('negative and fractional values', () => {
-    assert.equal(naal.duration('-PT1H30M').asMinutes(), -90)
-    assert.equal(naal.duration(-90, 'minutes').normalize().toISOString(), '-PT1H30M')
-    assert.equal(naal.duration(1.5, 'hours').toISOString(), 'PT1.5H')
-    assert.equal(naal.duration(1.5, 'hours').normalize().toISOString(), 'PT1H30M')
-    assert.equal(naal.duration(-5025000).format('H[h] mm[m]'), '-1h 23m')
-    assert.equal(naal.duration(-1, 'hour').humanize(true), '1 hour ago')
-    assert.equal(ymd(u('2026-01-31').add(naal.duration('-P1M'))), '2025-12-31')
+    assert.equal(neram.duration('-PT1H30M').asMinutes(), -90)
+    assert.equal(neram.duration(-90, 'minutes').normalize().toISOString(), '-PT1H30M')
+    assert.equal(neram.duration(1.5, 'hours').toISOString(), 'PT1.5H')
+    assert.equal(neram.duration(1.5, 'hours').normalize().toISOString(), 'PT1H30M')
+    assert.equal(neram.duration(-5025000).format('H[h] mm[m]'), '-1h 23m')
+    assert.equal(neram.duration(-1, 'hour').humanize(true), '1 hour ago')
+    assert.equal(ymd(u('2026-01-31').add(neram.duration('-P1M'))), '2025-12-31')
   })
   test('NaN and Infinity make an invalid duration', () => {
-    for (const d of [naal.duration(NaN), naal.duration(Infinity), naal.duration({ hours: NaN })]) {
+    for (const d of [neram.duration(NaN), neram.duration(Infinity), neram.duration({ hours: NaN })]) {
       assert.equal(d.isValid(), false)
       assert.equal(d.toJSON(), null)
       assert.equal(d.format(), 'Invalid Duration')
@@ -241,8 +241,8 @@ describe('durations', () => {
       assert.ok(Number.isNaN(d.asHours()))
       assert.throws(() => d.toISOString(), RangeError)
     }
-    invalid(u('2026-01-01').add(naal.duration(NaN)))
-    assert.throws(() => naal.duration('P1X'), RangeError)
+    invalid(u('2026-01-01').add(neram.duration(NaN)))
+    assert.throws(() => neram.duration('P1X'), RangeError)
   })
 })
 

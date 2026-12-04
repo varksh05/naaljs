@@ -2,7 +2,7 @@ import { daysInMonth, dayOfYear, isLeapYear, weekOfYear, weeksInYear } from './c
 import { Duration, type DurationInput, duration, isDuration } from './duration.ts'
 import { formatDate } from './format.ts'
 import { clean, intlSettings } from './intl.ts'
-import { canonicalLocale, localeData, publicLocaleData, type NaalLocaleData } from './locale.ts'
+import { canonicalLocale, localeData, publicLocaleData, type NeramLocaleData } from './locale.ts'
 import { parseFormat, parseString, type Parsed } from './parse.ts'
 import { formatRelative, pickUnit, type RelativeTimeOptions } from './relative.ts'
 import { FIXED_MS, MS_DAY, MS_WEEK, normalizeUnit, type Unit, type UnitInput } from './units.ts'
@@ -40,7 +40,7 @@ export interface EpochLike {
   timeZoneId?: string
 }
 
-export type NaalInput = Naal | Date | number | string | DateObject | EpochLike | number[] | null | undefined
+export type NeramInput = Neram | Date | number | string | DateObject | EpochLike | number[] | null | undefined
 
 export interface ParseOptions {
   /** Custom format(s) to parse with, tried in order. */
@@ -57,7 +57,7 @@ export interface ParseOptions {
   weekStart?: number
 }
 
-export interface NaalConfig {
+export interface NeramConfig {
   locale: string
   zone: string
   weekStart?: number
@@ -69,12 +69,12 @@ export interface NaalConfig {
 }
 
 /** What this runtime is using, for comparing a server with a browser. */
-export interface NaalEnvironment {
+export interface NeramEnvironment {
   /** The runtime's own zone */
   zone: string
-  /** naal's default zone (naal.config) */
+  /** neram's default zone (neram.config) */
   defaultZone: string
-  /** naal's default locale */
+  /** neram's default locale */
   locale: string
   /** The runtime's default locale */
   runtimeLocale: string
@@ -82,7 +82,7 @@ export interface NaalEnvironment {
   icu?: string
   cldr?: string
   tzdata?: string
-  /** Intl APIs naal uses where present, with fallbacks where not. */
+  /** Intl APIs neram uses where present, with fallbacks where not. */
   features: {
     relativeTimeFormat: boolean
     listFormat: boolean
@@ -99,22 +99,22 @@ export interface CalendarOptions {
 
 export interface BusinessDayOptions {
   /** Dates that are not business days. Compared by calendar day in this instance's zone. */
-  holidays?: NaalInput[]
+  holidays?: NeramInput[]
   /** Weekday numbers (0-6) to treat as weekend. Default: the locale's weekend. */
   weekend?: number[]
 }
 
 type Inclusivity = '()' | '[]' | '[)' | '(]'
 
-const config: NaalConfig = { locale: 'en', zone: 'local', normalizeSpaces: true }
+const config: NeramConfig = { locale: 'en', zone: 'local', normalizeSpaces: true }
 
 const intlCache = new Map<string, Intl.DateTimeFormat>()
 
 // ---------------------------------------------------------------------------
-// Naal
+// Neram
 // ---------------------------------------------------------------------------
 
-export class Naal {
+export class Neram {
   readonly #ms: number
   readonly #zone: string
   readonly #locale: string
@@ -122,7 +122,7 @@ export class Naal {
   #wallCache: (Wall & { dow: number }) | undefined
   #offCache: number | undefined
 
-  /** @internal Use `naal()` instead. */
+  /** @internal Use `neram()` instead. */
   constructor(ms: number, zone: string, locale: string, weekStart?: number) {
     this.#ms = Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? ms : NaN
     this.#zone = zone
@@ -130,8 +130,8 @@ export class Naal {
     this.#weekStart = weekStart
   }
 
-  #make(ms: number, zone = this.#zone, locale = this.#locale, weekStart = this.#weekStart): Naal {
-    return new Naal(ms, zone, locale, weekStart)
+  #make(ms: number, zone = this.#zone, locale = this.#locale, weekStart = this.#weekStart): Neram {
+    return new Neram(ms, zone, locale, weekStart)
   }
 
   #offset(): number {
@@ -147,7 +147,7 @@ export class Naal {
     return this.#wallCache
   }
 
-  #fromWall(w: Wall): Naal {
+  #fromWall(w: Wall): Neram {
     return this.#make(wallToEpoch(w, this.#zone))
   }
 
@@ -155,7 +155,7 @@ export class Naal {
     return this.#weekStart ?? config.weekStart ?? localeData(this.#locale).week.firstDay
   }
 
-  #addMonths(n: number): Naal {
+  #addMonths(n: number): Neram {
     const w = this.#wall()
     const total = w.y * 12 + w.M + roundCalendar(n)
     const y = Math.floor(total / 12)
@@ -163,7 +163,7 @@ export class Naal {
     return this.#fromWall({ ...w, y, M, D: Math.min(w.D, daysInMonth(y, M)) })
   }
 
-  #addDays(n: number): Naal {
+  #addDays(n: number): Neram {
     const w = this.#wall()
     return this.#fromWall({ ...w, D: w.D + roundCalendar(n) })
   }
@@ -188,7 +188,7 @@ export class Naal {
     return !Number.isNaN(this.#ms)
   }
 
-  clone(): Naal {
+  clone(): Neram {
     return this
   }
 
@@ -211,12 +211,12 @@ export class Naal {
     }
   }
 
-  set(unit: UnitInput, value: number): Naal
-  set(values: DateObject): Naal
-  set(unitOrValues: UnitInput | DateObject, value?: number): Naal {
+  set(unit: UnitInput, value: number): Neram
+  set(values: DateObject): Neram
+  set(unitOrValues: UnitInput | DateObject, value?: number): Neram {
     if (!this.isValid()) return this
     if (typeof unitOrValues === 'object') {
-      let r: Naal = this
+      let r: Neram = this
       const order: (keyof DateObject)[] = ['year', 'month', 'date', 'day', 'hour', 'minute', 'second', 'millisecond']
       for (const k of order) {
         const v = unitOrValues[k]
@@ -248,49 +248,49 @@ export class Naal {
   }
 
   year(): number
-  year(v: number): Naal
-  year(v?: number): number | Naal { return v === undefined ? this.get('year') : this.set('year', v) }
+  year(v: number): Neram
+  year(v?: number): number | Neram { return v === undefined ? this.get('year') : this.set('year', v) }
 
   /** 0-11 */
   month(): number
-  month(v: number): Naal
-  month(v?: number): number | Naal { return v === undefined ? this.get('month') : this.set('month', v) }
+  month(v: number): Neram
+  month(v?: number): number | Neram { return v === undefined ? this.get('month') : this.set('month', v) }
 
   /** Day of the month, 1-31. */
   date(): number
-  date(v: number): Naal
-  date(v?: number): number | Naal { return v === undefined ? this.get('date') : this.set('date', v) }
+  date(v: number): Neram
+  date(v?: number): number | Neram { return v === undefined ? this.get('date') : this.set('date', v) }
 
   /** Day of the week, 0 (Sunday) - 6 (Saturday). */
   day(): number
-  day(v: number): Naal
-  day(v?: number): number | Naal { return v === undefined ? this.get('day') : this.set('day', v) }
+  day(v: number): Neram
+  day(v?: number): number | Neram { return v === undefined ? this.get('day') : this.set('day', v) }
 
   hour(): number
-  hour(v: number): Naal
-  hour(v?: number): number | Naal { return v === undefined ? this.get('hour') : this.set('hour', v) }
+  hour(v: number): Neram
+  hour(v?: number): number | Neram { return v === undefined ? this.get('hour') : this.set('hour', v) }
 
   minute(): number
-  minute(v: number): Naal
-  minute(v?: number): number | Naal { return v === undefined ? this.get('minute') : this.set('minute', v) }
+  minute(v: number): Neram
+  minute(v?: number): number | Neram { return v === undefined ? this.get('minute') : this.set('minute', v) }
 
   second(): number
-  second(v: number): Naal
-  second(v?: number): number | Naal { return v === undefined ? this.get('second') : this.set('second', v) }
+  second(v: number): Neram
+  second(v?: number): number | Neram { return v === undefined ? this.get('second') : this.set('second', v) }
 
   millisecond(): number
-  millisecond(v: number): Naal
-  millisecond(v?: number): number | Naal { return v === undefined ? this.get('millisecond') : this.set('millisecond', v) }
+  millisecond(v: number): Neram
+  millisecond(v?: number): number | Neram { return v === undefined ? this.get('millisecond') : this.set('millisecond', v) }
 
   /** 1-4 */
   quarter(): number
-  quarter(v: number): Naal
-  quarter(v?: number): number | Naal { return v === undefined ? this.get('quarter') : this.set('quarter', v) }
+  quarter(v: number): Neram
+  quarter(v?: number): number | Neram { return v === undefined ? this.get('quarter') : this.set('quarter', v) }
 
   /** 1-366 */
   dayOfYear(): number
-  dayOfYear(v: number): Naal
-  dayOfYear(v?: number): number | Naal {
+  dayOfYear(v: number): Neram
+  dayOfYear(v?: number): number | Neram {
     const w = this.#wall()
     const doy = dayOfYear(w.y, w.M, w.D)
     return v === undefined ? doy : this.#addDays(v - doy)
@@ -298,16 +298,16 @@ export class Naal {
 
   /** Day of the week with Monday = 1 … Sunday = 7. */
   isoWeekday(): number
-  isoWeekday(v: number): Naal
-  isoWeekday(v?: number): number | Naal {
+  isoWeekday(v: number): Neram
+  isoWeekday(v?: number): number | Neram {
     const iso = this.#wall().dow || 7
     return v === undefined ? iso : this.#addDays(v - iso)
   }
 
   /** Locale-aware weekday: 0 is the locale's first day of the week. */
   weekday(): number
-  weekday(v: number): Naal
-  weekday(v?: number): number | Naal {
+  weekday(v: number): Neram
+  weekday(v?: number): number | Neram {
     const wd = (this.#wall().dow - this.#weekStartDay() + 7) % 7
     return v === undefined ? wd : this.#addDays(v - wd)
   }
@@ -352,19 +352,19 @@ export class Naal {
   /**
    * Add time. Calendar units (day and up) keep the wall-clock time across DST changes;
    * exact units (hour and down) add elapsed time.
-   *   naal().add(3, 'day')
-   *   naal().add({ months: 1, hours: 2 })
-   *   naal().add('P1DT12H')
+   *   neram().add(3, 'day')
+   *   neram().add({ months: 1, hours: 2 })
+   *   neram().add('P1DT12H')
    */
-  add(amount: number, unit?: UnitInput): Naal
-  add(amount: DurationInput): Naal
-  add(amount: number | DurationInput, unit?: UnitInput): Naal {
+  add(amount: number, unit?: UnitInput): Neram
+  add(amount: DurationInput): Neram
+  add(amount: number | DurationInput, unit?: UnitInput): Neram {
     if (!this.isValid()) return this
     if (typeof amount !== 'number') {
       const dur = isDuration(amount) ? amount : duration(amount as DurationInput)
       if (!dur.isValid()) return this.#make(NaN)
       const o = dur.toObject()
-      let r: Naal = this
+      let r: Neram = this
       if (o.years || o.months) r = r.#addMonths(o.years * 12 + o.months)
       if (o.weeks || o.days) r = r.#addDays(o.weeks * 7 + o.days)
       const exact = o.hours * 3600000 + o.minutes * 60000 + o.seconds * 1000 + o.milliseconds
@@ -383,14 +383,14 @@ export class Naal {
     }
   }
 
-  subtract(amount: number, unit?: UnitInput): Naal
-  subtract(amount: DurationInput): Naal
-  subtract(amount: number | DurationInput, unit?: UnitInput): Naal {
+  subtract(amount: number, unit?: UnitInput): Neram
+  subtract(amount: DurationInput): Neram
+  subtract(amount: number | DurationInput, unit?: UnitInput): Neram {
     if (typeof amount === 'number') return this.add(-amount, unit)
     return this.add((isDuration(amount) ? amount : duration(amount)).negate())
   }
 
-  startOf(unit: UnitInput): Naal {
+  startOf(unit: UnitInput): Neram {
     if (!this.isValid()) return this
     const u = normalizeUnit(unit) as Unit
     const w = { ...this.#wall() }
@@ -411,14 +411,14 @@ export class Naal {
     }
   }
 
-  endOf(unit: UnitInput): Naal {
+  endOf(unit: UnitInput): Neram {
     const u = normalizeUnit(unit) as Unit
     if (u === 'millisecond') return this
     return this.startOf(u).add(1, u === 'date' ? 'day' : u).subtract(1, 'millisecond')
   }
 
-  /** Round to the nearest unit boundary: naal('10:40').round('hour') → 11:00. */
-  round(unit: UnitInput): Naal {
+  /** Round to the nearest unit boundary: neram('10:40').round('hour') → 11:00. */
+  round(unit: UnitInput): Neram {
     if (!this.isValid()) return this
     const u = normalizeUnit(unit) as Unit
     const start = this.startOf(u)
@@ -427,7 +427,7 @@ export class Naal {
   }
 
   /** Keep the date inside [min, max]. */
-  clamp(min: NaalInput, max: NaalInput): Naal {
+  clamp(min: NeramInput, max: NeramInput): Neram {
     const lo = this.#coerce(min)
     const hi = this.#coerce(max)
     if (this.#ms < lo.#ms) return lo.tz(this.#zone)
@@ -439,20 +439,20 @@ export class Naal {
 
   /**
    * The same instant in another zone, or (keepLocalTime) the same wall time in another zone.
-   *   naal('2026-12-04T09:00Z').tz('Asia/Kolkata').format('HH:mm') → "14:30"
+   *   neram('2026-12-04T09:00Z').tz('Asia/Kolkata').format('HH:mm') → "14:30"
    */
-  tz(zone: string, keepLocalTime = false): Naal {
+  tz(zone: string, keepLocalTime = false): Neram {
     const z = normalizeZone(zone)
     if (!this.isValid()) return this.#make(NaN, z)
     if (keepLocalTime) return this.#make(wallToEpoch(this.#wall(), z), z)
     return this.#make(this.#ms, z)
   }
 
-  utc(keepLocalTime = false): Naal {
+  utc(keepLocalTime = false): Neram {
     return this.tz('UTC', keepLocalTime)
   }
 
-  local(keepLocalTime = false): Naal {
+  local(keepLocalTime = false): Neram {
     return this.tz('local', keepLocalTime)
   }
 
@@ -471,8 +471,8 @@ export class Naal {
 
   /** Offset from UTC in minutes; with an argument, switch to that fixed offset. */
   utcOffset(): number
-  utcOffset(offset: number | string, keepLocalTime?: boolean): Naal
-  utcOffset(offset?: number | string, keepLocalTime = false): number | Naal {
+  utcOffset(offset: number | string, keepLocalTime?: boolean): Neram
+  utcOffset(offset?: number | string, keepLocalTime = false): number | Neram {
     if (offset === undefined) return this.#offset()
     let mins: number
     if (typeof offset === 'string') {
@@ -482,7 +482,7 @@ export class Naal {
     } else {
       mins = Math.abs(offset) < 16 ? offset * 60 : offset
     }
-    if (Number.isNaN(mins)) throw new RangeError(`naal: invalid offset "${offset}"`)
+    if (Number.isNaN(mins)) throw new RangeError(`neram: invalid offset "${offset}"`)
     return this.tz(mins === 0 ? 'UTC' : formatOffset(mins), keepLocalTime)
   }
 
@@ -498,21 +498,21 @@ export class Naal {
   // -- locale ----------------------------------------------------------------
 
   /** Month and weekday names and week rules for this value's locale. Day.js-compatible. */
-  localeData(): NaalLocaleData {
+  localeData(): NeramLocaleData {
     return publicLocaleData(this.#locale)
   }
 
   locale(): string
-  locale(locale: string): Naal
-  locale(locale?: string): string | Naal {
+  locale(locale: string): Neram
+  locale(locale?: string): string | Neram {
     if (locale === undefined) return this.#locale
     return this.#make(this.#ms, this.#zone, canonicalLocale(locale))
   }
 
   /** Override the locale's first day of the week (0 = Sunday … 6 = Saturday). */
   weekStart(): number
-  weekStart(day: number): Naal
-  weekStart(day?: number): number | Naal {
+  weekStart(day: number): Neram
+  weekStart(day?: number): number | Neram {
     if (day === undefined) return this.#weekStartDay()
     return this.#make(this.#ms, this.#zone, this.#locale, day)
   }
@@ -539,13 +539,13 @@ export class Naal {
     )
   }
 
-  /** Format with Intl options: naal().toLocaleString({ dateStyle: 'full' }, 'ta') */
+  /** Format with Intl options: neram().toLocaleString({ dateStyle: 'full' }, 'ta') */
   toLocaleString(opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'medium' }, locale?: string): string {
     return this.#intl(opts, locale ? canonicalLocale(locale) : this.#locale)
   }
 
   /** "in 3 hours", "yesterday", "2 months ago" — relative to another date. */
-  from(other: NaalInput, opts: RelativeTimeOptions = {}): string {
+  from(other: NeramInput, opts: RelativeTimeOptions = {}): string {
     if (!this.isValid()) return 'Invalid Date'
     const that = this.#coerce(other)
     if (!that.isValid()) return 'Invalid Date'
@@ -558,7 +558,7 @@ export class Naal {
     return this.from(this.#make(Date.now()), opts)
   }
 
-  to(other: NaalInput, opts: RelativeTimeOptions = {}): string {
+  to(other: NeramInput, opts: RelativeTimeOptions = {}): string {
     if (!this.isValid()) return 'Invalid Date'
     return this.#coerce(other).locale(this.#locale).from(this, opts)
   }
@@ -568,7 +568,7 @@ export class Naal {
   }
 
   /** "Today at 3:00 PM", "Tomorrow at 9:00 AM", "Last Friday at …", or a date. */
-  calendar(reference?: NaalInput, opts: CalendarOptions = {}): string {
+  calendar(reference?: NeramInput, opts: CalendarOptions = {}): string {
     if (!this.isValid()) return 'Invalid Date'
     const ref = (reference === undefined ? this.#make(Date.now()) : this.#coerce(reference)).tz(this.#zone)
     const days = this.startOf('day').diff(ref.startOf('day'), 'day')
@@ -585,15 +585,15 @@ export class Naal {
 
   // -- comparison ------------------------------------------------------------
 
-  #coerce(input: NaalInput): Naal {
-    return input instanceof Naal ? input : naal(input, { zone: this.#zone, locale: this.#locale })
+  #coerce(input: NeramInput): Neram {
+    return input instanceof Neram ? input : neram(input, { zone: this.#zone, locale: this.#locale })
   }
 
   /**
    * Difference in a unit, truncated toward zero unless `float`.
    * Months and years are calendar-aware; days and weeks count local calendar days (DST-safe).
    */
-  diff(other: NaalInput, unit: UnitInput = 'millisecond', float = false): number {
+  diff(other: NeramInput, unit: UnitInput = 'millisecond', float = false): number {
     const that = this.#coerce(other)
     if (!this.isValid() || !that.isValid()) return NaN
     const u = normalizeUnit(unit) as Unit
@@ -613,7 +613,7 @@ export class Naal {
   }
 
   /** Whole Duration between two dates, calendar-correct: 1 year 2 months 3 days … */
-  durationTo(other: NaalInput): Duration {
+  durationTo(other: NeramInput): Duration {
     const that = this.#coerce(other)
     if (!this.isValid() || !that.isValid()) return duration(NaN)
     const sign = that.#ms < this.#ms ? -1 : 1
@@ -626,31 +626,31 @@ export class Naal {
     return duration({ months: sign * months, days: sign * days, milliseconds: sign * rest }).normalize()
   }
 
-  isBefore(other: NaalInput, unit?: UnitInput): boolean {
+  isBefore(other: NeramInput, unit?: UnitInput): boolean {
     const that = this.#coerce(other)
     return unit ? this.endOf(unit).#ms < that.#ms : this.#ms < that.#ms
   }
 
-  isAfter(other: NaalInput, unit?: UnitInput): boolean {
+  isAfter(other: NeramInput, unit?: UnitInput): boolean {
     const that = this.#coerce(other)
     return unit ? this.startOf(unit).#ms > that.#ms : this.#ms > that.#ms
   }
 
-  isSame(other: NaalInput, unit?: UnitInput): boolean {
+  isSame(other: NeramInput, unit?: UnitInput): boolean {
     const that = this.#coerce(other)
     if (!unit) return this.#ms === that.#ms
     return this.startOf(unit).#ms <= that.#ms && that.#ms <= this.endOf(unit).#ms
   }
 
-  isSameOrBefore(other: NaalInput, unit?: UnitInput): boolean {
+  isSameOrBefore(other: NeramInput, unit?: UnitInput): boolean {
     return this.isSame(other, unit) || this.isBefore(other, unit)
   }
 
-  isSameOrAfter(other: NaalInput, unit?: UnitInput): boolean {
+  isSameOrAfter(other: NeramInput, unit?: UnitInput): boolean {
     return this.isSame(other, unit) || this.isAfter(other, unit)
   }
 
-  isBetween(a: NaalInput, b: NaalInput, unit?: UnitInput, inclusivity: Inclusivity = '()'): boolean {
+  isBetween(a: NeramInput, b: NeramInput, unit?: UnitInput, inclusivity: Inclusivity = '()'): boolean {
     const [lo, hi] = [this.#coerce(a), this.#coerce(b)].sort((x, y) => x.#ms - y.#ms)
     const left = inclusivity[0] === '[' ? this.isSameOrAfter(lo, unit) : this.isAfter(lo, unit)
     const right = inclusivity[1] === ']' ? this.isSameOrBefore(hi, unit) : this.isBefore(hi, unit)
@@ -690,14 +690,14 @@ export class Naal {
   }
 
   /** Step over weekends and holidays. Negative n goes backwards. */
-  addBusinessDays(n: number, opts: BusinessDayOptions = {}): Naal {
-    if (!Number.isInteger(n)) throw new RangeError(`naal: business days must be a whole number, got ${n}`)
+  addBusinessDays(n: number, opts: BusinessDayOptions = {}): Neram {
+    if (!Number.isInteger(n)) throw new RangeError(`neram: business days must be a whole number, got ${n}`)
     if (opts.weekend !== undefined) checkWeekend(opts.weekend)
     const set = this.#holidaySet(opts)
     if (!this.isValid()) return this
     const step = n < 0 ? -1 : 1
     let left = Math.abs(n)
-    let r: Naal = this
+    let r: Neram = this
     while (left > 0) {
       r = r.#addDays(step)
       if (!r.isWeekend(opts.weekend) && !set.has(r.format('YYYY-MM-DD'))) left--
@@ -705,12 +705,12 @@ export class Naal {
     return r
   }
 
-  subtractBusinessDays(n: number, opts: BusinessDayOptions = {}): Naal {
+  subtractBusinessDays(n: number, opts: BusinessDayOptions = {}): Neram {
     return this.addBusinessDays(-n, opts)
   }
 
   /** Business days from this date (exclusive) to `other` (inclusive); negative if earlier. */
-  businessDaysUntil(other: NaalInput, opts: BusinessDayOptions = {}): number {
+  businessDaysUntil(other: NeramInput, opts: BusinessDayOptions = {}): number {
     if (opts.weekend !== undefined) checkWeekend(opts.weekend)
     const target = this.#coerce(other)
     if (!this.isValid() || !target.isValid()) return NaN
@@ -730,7 +730,7 @@ export class Naal {
     return new Set(
       (opts.holidays ?? []).map((h) => {
         const d = this.#coerce(h)
-        if (!d.isValid()) throw new RangeError(`naal: invalid holiday ${JSON.stringify(h)}`)
+        if (!d.isValid()) throw new RangeError(`neram: invalid holiday ${JSON.stringify(h)}`)
         return d.tz(this.#zone).format('YYYY-MM-DD')
       }),
     )
@@ -768,7 +768,7 @@ export class Naal {
   /** A Temporal.ZonedDateTime, where the runtime has Temporal. */
   toTemporal(): unknown {
     const T = (globalThis as { Temporal?: { ZonedDateTime: { from(s: string): unknown } } }).Temporal
-    if (!T) throw new Error('naal: Temporal is not available in this runtime')
+    if (!T) throw new Error('neram: Temporal is not available in this runtime')
     return T.ZonedDateTime.from(this.toZonedISOString())
   }
 
@@ -795,11 +795,11 @@ export class Naal {
   }
 
   get [Symbol.toStringTag](): string {
-    return 'Naal'
+    return 'Neram'
   }
 }
 
-function monthDiff(a: Naal, b: Naal): number {
+function monthDiff(a: Neram, b: Neram): number {
   // Day.js algorithm: whole months, then the fraction of the month in progress.
   if (a.date() < b.date()) return -monthDiff(b, a)
   const whole = (b.year() - a.year()) * 12 + (b.month() - a.month())
@@ -827,21 +827,21 @@ function isEpochLike(x: unknown): x is EpochLike {
 
 /**
  * Create a date.
- *   naal()                                   now
- *   naal('2026-12-04')                       local midnight
- *   naal('2026-12-04T10:00+05:30')           exact instant
- *   naal('2026-12-04T10:00[Asia/Tokyo]')     RFC 9557 — wall time in that zone
- *   naal('04/12/2026', 'DD/MM/YYYY')         custom format
- *   naal('04/12/2026', 'DD/MM/YYYY', true)   strict
- *   naal({ year: 2026, month: 11, date: 4 }) fields
- *   naal(Temporal.Now.instant())             Temporal interop
+ *   neram()                                   now
+ *   neram('2026-12-04')                       local midnight
+ *   neram('2026-12-04T10:00+05:30')           exact instant
+ *   neram('2026-12-04T10:00[Asia/Tokyo]')     RFC 9557 — wall time in that zone
+ *   neram('04/12/2026', 'DD/MM/YYYY')         custom format
+ *   neram('04/12/2026', 'DD/MM/YYYY', true)   strict
+ *   neram({ year: 2026, month: 11, date: 4 }) fields
+ *   neram(Temporal.Now.instant())             Temporal interop
  */
 function create(
-  input?: NaalInput,
+  input?: NeramInput,
   formatOrOpts?: string | string[] | ParseOptions,
   localeOrStrict?: string | boolean,
   strict?: boolean,
-): Naal {
+): Neram {
   let opts: ParseOptions = {}
   if (typeof formatOrOpts === 'string' || Array.isArray(formatOrOpts)) opts.format = formatOrOpts
   else if (formatOrOpts) opts = { ...formatOrOpts }
@@ -854,7 +854,7 @@ function create(
   let zone = normalizeZone(opts.utc ? 'UTC' : (opts.zone ?? config.zone))
   const ws = opts.weekStart
 
-  if (input instanceof Naal) {
+  if (input instanceof Neram) {
     let r = input
     if (zoneGiven) r = r.tz(zone)
     if (opts.locale) r = r.locale(locale)
@@ -876,7 +876,7 @@ function create(
       for (const f of formats) {
         const r = resolve(parseFormat(input, f, locale), zone, zoneGiven)
         if (Number.isNaN(r.ms)) continue
-        if (opts.strict && new Naal(r.ms, r.zone, locale, ws).format(f) !== input.trim()) continue
+        if (opts.strict && new Neram(r.ms, r.zone, locale, ws).format(f) !== input.trim()) continue
         ;({ ms, zone } = r)
         break
       }
@@ -903,7 +903,7 @@ function create(
   } else {
     ms = NaN
   }
-  return new Naal(ms, zone, locale, ws)
+  return new Neram(ms, zone, locale, ws)
 }
 
 
@@ -914,9 +914,9 @@ function roundCalendar(n: number): number {
 
 function checkWeekend(weekend: number[]): number[] {
   if (!Array.isArray(weekend) || weekend.some((d) => !Number.isInteger(d) || d < 0 || d > 6)) {
-    throw new RangeError(`naal: weekend must list weekday numbers 0-6 (0 = Sunday), got ${JSON.stringify(weekend)}`)
+    throw new RangeError(`neram: weekend must list weekday numbers 0-6 (0 = Sunday), got ${JSON.stringify(weekend)}`)
   }
-  if (new Set(weekend).size === 7) throw new RangeError('naal: weekend cannot include every day of the week')
+  if (new Set(weekend).size === 7) throw new RangeError('neram: weekend cannot include every day of the week')
   return weekend
 }
 
@@ -958,90 +958,90 @@ function isValidWall(w: Wall): boolean {
 // Statics
 // ---------------------------------------------------------------------------
 
-export type Plugin<O = unknown> = (option: O, cls: typeof Naal, factory: typeof naal) => void
+export type Plugin<O = unknown> = (option: O, cls: typeof Neram, factory: typeof neram) => void
 const installed = new Set<Plugin<never>>()
 
-function toNaals(args: (NaalInput | NaalInput[])[]): Naal[] {
-  return (args.length === 1 && Array.isArray(args[0]) && !(typeof args[0][0] === 'number') ? (args[0] as NaalInput[]) : (args as NaalInput[]))
+function toNerams(args: (NeramInput | NeramInput[])[]): Neram[] {
+  return (args.length === 1 && Array.isArray(args[0]) && !(typeof args[0][0] === 'number') ? (args[0] as NeramInput[]) : (args as NeramInput[]))
     .map((a) => create(a))
     .filter((d) => d.isValid())
 }
 
-export const naal = Object.assign(create, {
-  /** Parse in UTC: naal.utc('2026-12-04 10:00') */
-  utc(input?: NaalInput, format?: string | string[], strict?: boolean): Naal {
+export const neram = Object.assign(create, {
+  /** Parse in UTC: neram.utc('2026-12-04 10:00') */
+  utc(input?: NeramInput, format?: string | string[], strict?: boolean): Neram {
     return create(input, { format, strict, utc: true })
   },
 
-  /** Parse a wall time in a zone, or convert an instant to it: naal.tz('2026-03-08 02:30', 'America/New_York') */
-  tz(input: NaalInput, zone: string, format?: string | string[]): Naal {
+  /** Parse a wall time in a zone, or convert an instant to it: neram.tz('2026-03-08 02:30', 'America/New_York') */
+  tz(input: NeramInput, zone: string, format?: string | string[]): Neram {
     return create(input, { format, zone })
   },
 
   /** From seconds since the epoch. */
-  unix(seconds: number): Naal {
+  unix(seconds: number): Neram {
     return create(seconds * 1000)
   },
 
-  now(): Naal {
+  now(): Neram {
     return create()
   },
 
   duration,
   isDuration,
   Duration,
-  Naal,
+  Neram,
 
-  isNaal(x: unknown): x is Naal {
-    return x instanceof Naal
+  isNeram(x: unknown): x is Neram {
+    return x instanceof Neram
   },
 
-  min(...dates: (NaalInput | NaalInput[])[]): Naal | null {
-    const list = toNaals(dates)
+  min(...dates: (NeramInput | NeramInput[])[]): Neram | null {
+    const list = toNerams(dates)
     return list.length ? list.reduce((a, b) => (b.valueOf() < a.valueOf() ? b : a)) : null
   },
 
-  max(...dates: (NaalInput | NaalInput[])[]): Naal | null {
-    const list = toNaals(dates)
+  max(...dates: (NeramInput | NeramInput[])[]): Neram | null {
+    const list = toNerams(dates)
     return list.length ? list.reduce((a, b) => (b.valueOf() > a.valueOf() ? b : a)) : null
   },
 
   /** Sorted copy, earliest first. */
-  sort(dates: NaalInput[]): Naal[] {
+  sort(dates: NeramInput[]): Neram[] {
     return dates.map((d) => create(d)).sort((a, b) => a.valueOf() - b.valueOf())
   },
 
   /**
    * Every date from start to end (inclusive) in steps:
-   * naal.range('2026-12-01', '2026-12-07')           — 7 days
-   * naal.range(start, end, { unit: 'week', step: 2 })
+   * neram.range('2026-12-01', '2026-12-07')           — 7 days
+   * neram.range(start, end, { unit: 'week', step: 2 })
    */
   range(
-    start: NaalInput,
-    end: NaalInput,
+    start: NeramInput,
+    end: NeramInput,
     opts: { unit?: UnitInput; step?: number; exclusive?: boolean; limit?: number } = {},
-  ): Naal[] {
+  ): Neram[] {
     const unit = normalizeUnit(opts.unit ?? 'day') as Unit
     const size = opts.step ?? 1
     if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0) {
-      throw new RangeError(`naal: range step must be a positive number, got ${String(size)}`)
+      throw new RangeError(`neram: range step must be a positive number, got ${String(size)}`)
     }
     if (!(unit in FIXED_MS) && !Number.isInteger(size)) {
-      throw new RangeError(`naal: range step must be a whole number of ${unit}s, got ${size}`)
+      throw new RangeError(`neram: range step must be a whole number of ${unit}s, got ${size}`)
     }
     const limit = opts.limit ?? 100000
-    if (!Number.isInteger(limit) || limit < 0) throw new RangeError(`naal: range limit must be a whole number, got ${limit}`)
+    if (!Number.isInteger(limit) || limit < 0) throw new RangeError(`neram: range limit must be a whole number, got ${limit}`)
     const a = create(start)
     const b = create(end)
     if (!a.isValid() || !b.isValid()) return []
     const step = size * (b.valueOf() < a.valueOf() ? -1 : 1)
-    const out: Naal[] = []
+    const out: Neram[] = []
     for (let i = 0; ; i++) {
       const cur = a.add(step * i, unit)
       const past = step > 0 ? cur.valueOf() > b.valueOf() : cur.valueOf() < b.valueOf()
       if (past || (opts.exclusive && cur.valueOf() === b.valueOf())) break
       if (out.length === limit) {
-        throw new RangeError(`naal: range has more than ${limit} dates; use a larger step or pass { limit }`)
+        throw new RangeError(`neram: range has more than ${limit} dates; use a larger step or pass { limit }`)
       }
       out.push(cur)
     }
@@ -1055,7 +1055,7 @@ export const naal = Object.assign(create, {
   },
 
   /** Month and weekday names and week rules for a locale (the default locale if omitted). Day.js-compatible. */
-  localeData(locale?: string): NaalLocaleData {
+  localeData(locale?: string): NeramLocaleData {
     return publicLocaleData(locale ? canonicalLocale(locale) : config.locale)
   },
 
@@ -1063,7 +1063,7 @@ export const naal = Object.assign(create, {
    * Versions and features of this runtime's date data. Log it on the server and in the browser:
    * if icu/cldr/tzdata or the zone differ, localized text or future DST changes may differ too.
    */
-  environment(): NaalEnvironment {
+  environment(): NeramEnvironment {
     const v = (globalThis as { process?: { versions?: Record<string, string> } }).process?.versions ?? {}
     const I = Intl as unknown as Record<string, unknown>
     let unitFormat = true
@@ -1101,8 +1101,8 @@ export const naal = Object.assign(create, {
     return sv ? sv('timeZone') : []
   },
 
-  /** Set defaults: naal.config({ locale: 'ta', zone: 'Asia/Kolkata', weekStart: 1 }) */
-  config(next: Partial<NaalConfig> = {}): Readonly<NaalConfig> {
+  /** Set defaults: neram.config({ locale: 'ta', zone: 'Asia/Kolkata', weekStart: 1 }) */
+  config(next: Partial<NeramConfig> = {}): Readonly<NeramConfig> {
     if (next.locale !== undefined) config.locale = canonicalLocale(next.locale)
     if (next.zone !== undefined) config.zone = normalizeZone(next.zone)
     if ('weekStart' in next) config.weekStart = next.weekStart
@@ -1110,12 +1110,12 @@ export const naal = Object.assign(create, {
     return { ...config }
   },
 
-  /** Day.js-style plugins: (option, NaalClass, naal) => void. Installed once. */
-  extend<O>(plugin: Plugin<O>, option?: O): typeof naal {
+  /** Day.js-style plugins: (option, NeramClass, neram) => void. Installed once. */
+  extend<O>(plugin: Plugin<O>, option?: O): typeof neram {
     if (!installed.has(plugin as Plugin<never>)) {
-      plugin(option as O, Naal, naal)
+      plugin(option as O, Neram, neram)
       installed.add(plugin as Plugin<never>)
     }
-    return naal
+    return neram
   },
 })

@@ -23,18 +23,15 @@ for (const bad of ['src/', 'test/', 'bench/', 'scripts/', '.github/', 'tsconfig.
   assert.ok(!files.some((f) => f.startsWith(bad)), `tarball must not contain ${bad}`)
 }
 const targets = new Set()
-for (const [sub, entry] of Object.entries(pkg.exports)) {
-  if (typeof entry === 'string') targets.add(entry)
-  else for (const t of Object.values(entry)) targets.add(t)
-  void sub
-}
+const collect = (entry) => (typeof entry === 'string' ? targets.add(entry) : Object.values(entry).forEach(collect))
+collect(pkg.exports)
 for (const t of [...targets, pkg.main, pkg.types, pkg.unpkg]) {
   assert.ok(files.includes(t.replace(/^\.\//, '')), `export target ${t} is missing from the tarball`)
 }
 ok(`tarball: ${files.length} files, ${(packed.size / 1024).toFixed(1)} KB packed, every export target present, no sources or tests`)
 
 // 2. Install into an empty project ------------------------------------------------------------------
-const dir = mkdtempSync(join(tmpdir(), 'naaljs-consumer-'))
+const dir = mkdtempSync(join(tmpdir(), 'neramjs-consumer-'))
 const tarball = join(tmpdir(), packed.filename)
 try {
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'consumer', private: true, type: 'module' }))
@@ -44,19 +41,19 @@ try {
   // 3. ESM, every import path
   writeFileSync(
     join(dir, 'esm.mjs'),
-    `import naalDefault, { naal, duration, Naal } from 'naaljs'
-import { rrule, cron, parseRRule } from 'naaljs/recur'
-import { naal as naalMin } from 'naaljs/min'
-import { rrule as rruleMin } from 'naaljs/recur/min'
-import pkg from 'naaljs/package.json' with { type: 'json' }
+    `import neramDefault, { neram, duration, Neram } from 'neramjs'
+import { rrule, cron, parseRRule } from 'neramjs/recur'
+import { neram as neramMin } from 'neramjs/min'
+import { rrule as rruleMin } from 'neramjs/recur/min'
+import pkg from 'neramjs/package.json' with { type: 'json' }
 const out = [
-  naal('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm'),
-  naalDefault === naal, naal() instanceof Naal, duration('PT90M').asMinutes(),
+  neram('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('YYYY-MM-DD HH:mm'),
+  neramDefault === neram, neram() instanceof Neram, duration('PT90M').asMinutes(),
   rrule({ freq: 'daily', count: 2, dtstart: '2026-12-01', tz: 'UTC' }).all({ as: 'local' }).join(),
-  naal.isNaal(rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all()[0]),
+  neram.isNeram(rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all()[0]),
   cron('0 9 * * MON', { tz: 'UTC' }).after('2026-12-01', { as: 'iso' }),
   parseRRule('RRULE:FREQ=DAILY', { dtstart: '2026-01-01' }).freq,
-  naalMin.utc('2026-01-01').add(1, 'month').format('YYYY-MM-DD'),
+  neramMin.utc('2026-01-01').add(1, 'month').format('YYYY-MM-DD'),
   rruleMin({ freq: 'weekly', count: 1, dtstart: '2026-12-07', tz: 'UTC' }).all({ as: 'local' })[0],
   pkg.name,
 ]
@@ -66,34 +63,56 @@ console.log(JSON.stringify(out))
   assert.deepEqual(JSON.parse(run(process.execPath, ['esm.mjs'], dir)), [
     '2026-12-04 14:30', true, true, 90,
     '2026-12-01T00:00:00,2026-12-02T00:00:00', true, '2026-12-07T09:00:00.000Z', 'daily',
-    '2026-02-01', '2026-12-07T00:00:00', 'naaljs',
+    '2026-02-01', '2026-12-07T00:00:00', 'neramjs',
   ])
-  ok("ESM: 'naaljs', 'naaljs/recur', 'naaljs/min', 'naaljs/recur/min', 'naaljs/package.json'")
+  ok("ESM: 'neramjs', 'neramjs/recur', 'neramjs/min', 'neramjs/recur/min', 'neramjs/package.json'")
 
-  // 4. CommonJS via require(esm) (Node 20.19+, 22.12+)
+  // 4. CommonJS, Day.js style: require() returns the function itself
   writeFileSync(
     join(dir, 'cjs.cjs'),
-    `const { naal } = require('naaljs')
-const { rrule } = require('naaljs/recur')
-console.log(JSON.stringify([naal.utc('2026-12-04').add(1, 'day').format('YYYY-MM-DD'), rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all({ as: 'local' })[0]]))
+    `const neram = require('neramjs')
+const { neram: named, duration, Neram } = require('neramjs')
+const { rrule, cron } = require('neramjs/recur')
+const first = rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all()[0]
+console.log(JSON.stringify([
+  typeof neram, named === neram, neram.default === neram, neram() instanceof Neram,
+  neram.utc('2026-12-04').add(1, 'day').format('YYYY-MM-DD'), duration('PT1H').asMinutes(),
+  neram.isNeram(first), first instanceof Neram,
+  cron('0 9 * * MON', { tz: 'UTC' }).after('2026-12-01', { as: 'iso' }),
+]))
 `,
   )
-  assert.deepEqual(JSON.parse(run(process.execPath, ['cjs.cjs'], dir)), ['2026-12-05', '2026-12-01T00:00:00'])
-  ok('CommonJS: require() works through Node require(esm)')
+  assert.deepEqual(JSON.parse(run(process.execPath, ['cjs.cjs'], dir)), [
+    'function', true, true, true, '2026-12-05', 60, true, true, '2026-12-07T09:00:00.000Z',
+  ])
+  ok("CommonJS: require('neramjs') is the neram function; require('neramjs/recur') shares the same copy")
+
+  // 4b. Script tag: window.neram
+  for (const [file, withRecur] of [['neram.global.js', false], ['neram.recur.global.js', true]]) {
+    const code = readFileSync(join(dir, 'node_modules', 'neramjs', 'dist', file), 'utf8')
+    const sandbox = { Intl, Date, Math }
+    sandbox.globalThis = sandbox
+    const { runInNewContext } = await import('node:vm')
+    runInNewContext(code, sandbox)
+    assert.equal(typeof sandbox.neram, 'function', `${file} sets window.neram`)
+    assert.equal(sandbox.neram.utc('2026-12-04').format('YYYY-MM-DD'), '2026-12-04')
+    assert.equal(typeof sandbox.neram.recur?.rrule, withRecur ? 'function' : 'undefined')
+  }
+  ok('script tag: neram.global.js and neram.recur.global.js set window.neram')
 
   // 5. TypeScript consumers: Node16/NodeNext and bundler resolution, strict
   const tsc = join(root, 'node_modules', 'typescript', 'bin', 'tsc')
   writeFileSync(
     join(dir, 'consumer.mts'),
-    `import { naal, type Naal, type NaalInput, type Duration, type NaalLocaleData } from 'naaljs'
-import { rrule, cron, type RRule, type RRuleOptions, type RRuleJSON, type Cron } from 'naaljs/recur'
+    `import { neram, type Neram, type NeramInput, type Duration, type NeramLocaleData } from 'neramjs'
+import { rrule, cron, type RRule, type RRuleOptions, type RRuleJSON, type Cron } from 'neramjs/recur'
 
-const d: Naal = naal.tz('2026-12-04 09:00', 'Asia/Kolkata')
-const input: NaalInput = '2026-12-04'
+const d: Neram = neram.tz('2026-12-04 09:00', 'Asia/Kolkata')
+const input: NeramInput = '2026-12-04'
 const iso: string = d.add(1, 'day').toISOString()
 const n: number = d.diff(input, 'day')
-const dur: Duration = naal.duration({ hours: 1 })
-const ld: NaalLocaleData = d.localeData()
+const dur: Duration = neram.duration({ hours: 1 })
+const ld: NeramLocaleData = d.localeData()
 const months: string[] = ld.months()
 const one: string = ld.months(d)
 const opts: RRuleOptions = { freq: 'weekly', byDay: ['MO'], dtstart: '2026-12-07 09:00', tz: 'UTC' }
@@ -101,14 +120,14 @@ const r: RRule = rrule(opts)
 const json: RRuleJSON = r.toJSON()
 const isoList: string[] = r.take(2, { from: '2026-12-01', as: 'iso' })
 const epochs: number[] = r.take(2, { from: '2026-12-01', as: 'epoch' })
-const next: Naal | null = r.after('2026-12-01')
+const next: Neram | null = r.after('2026-12-01')
 const c: Cron = cron('0 9 * * *', { tz: 'UTC' })
 const rec = c.take(1, { from: '2026-12-01', as: 'record' })[0]
 const tzName: string = rec.tz
 // @ts-expect-error months are numbers
-naal().month('December')
+neram().month('December')
 // @ts-expect-error unknown unit
-naal().add(1, 'fortnight')
+neram().add(1, 'fortnight')
 // @ts-expect-error freq is required
 rrule({ dtstart: '2026-01-01' })
 export { iso, n, dur, months, one, json, isoList, epochs, next, tzName }
@@ -117,7 +136,28 @@ export { iso, n, dur, months, one, json, isoList, epochs, next, tzName }
   for (const [module, resolution] of [['nodenext', 'nodenext'], ['esnext', 'bundler'], ['node16', 'node16']]) {
     run(process.execPath, [tsc, '--noEmit', '--strict', '--skipLibCheck', 'false', '--module', module, '--moduleResolution', resolution, '--target', 'es2022', 'consumer.mts'], dir)
   }
-  ok('TypeScript: types resolve and check under nodenext, node16 and bundler resolution (strict)')
+  writeFileSync(
+    join(dir, 'consumer.cts'),
+    `import neram = require('neramjs')
+import recur = require('neramjs/recur')
+
+const d: neram.Neram = neram.tz('2026-12-04 09:00', 'Asia/Kolkata')
+const input: neram.NeramInput = '2026-12-04'
+const n: number = d.diff(input, 'day')
+const same: typeof neram = neram.neram
+const dur: neram.Duration = neram.duration({ hours: 1 })
+const r: recur.RRule = recur.rrule({ freq: 'weekly', byDay: ['MO'], dtstart: '2026-12-07 09:00', tz: 'UTC' })
+const iso: string[] = r.take(2, { from: '2026-12-01', as: 'iso' })
+const opts: recur.RRuleJSON = r.toJSON()
+// @ts-expect-error unknown unit
+neram().add(1, 'fortnight')
+export { n, same, dur, iso, opts }
+`,
+  )
+  for (const [module, resolution] of [['nodenext', 'nodenext'], ['node16', 'node16']]) {
+    run(process.execPath, [tsc, '--noEmit', '--strict', '--module', module, '--moduleResolution', resolution, '--target', 'es2022', 'consumer.cts'], dir)
+  }
+  ok('TypeScript: types resolve and check under nodenext, node16 and bundler resolution (strict), for import and require')
 
   // 6. Bundler: browser bundle runs, recur stays out of core bundles, unused code is dropped
   const { build } = await import('esbuild')
@@ -128,9 +168,9 @@ export { iso, n, dur, months, one, json, isoList, epochs, next, tzName }
     })
     return r.outputFiles[0].text
   }
-  const core = await bundle(`import { naal } from 'naaljs'; console.log(naal.utc('2026-12-04').format('YYYY-MM-DD'))`)
-  const withRecur = await bundle(`import { rrule } from 'naaljs/recur'; console.log(rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all({ as: 'local' })[0])`)
-  const nothing = await bundle(`import { naal } from 'naaljs'`)
+  const core = await bundle(`import { neram } from 'neramjs'; console.log(neram.utc('2026-12-04').format('YYYY-MM-DD'))`)
+  const withRecur = await bundle(`import { rrule } from 'neramjs/recur'; console.log(rrule({ freq: 'daily', count: 1, dtstart: '2026-12-01', tz: 'UTC' }).all({ as: 'local' })[0])`)
+  const nothing = await bundle(`import { neram } from 'neramjs'`)
   assert.ok(!core.includes('BYSETPOS'), 'core bundle must not contain recurrence code')
   assert.ok(withRecur.includes('BYSETPOS'))
   assert.ok(nothing.length < 200, `an unused import should bundle to almost nothing, got ${nothing.length} bytes`)

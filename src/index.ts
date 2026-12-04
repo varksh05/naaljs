@@ -1,17 +1,17 @@
-export { naal, naal as default, Naal } from './naal.ts'
+export { neram, neram as default, Neram } from './neram.ts'
 export type {
   BusinessDayOptions,
   CalendarOptions,
   DateObject,
   EpochLike,
-  NaalConfig,
-  NaalEnvironment,
-  NaalInput,
+  NeramConfig,
+  NeramEnvironment,
+  NeramInput,
   ParseOptions,
   Plugin,
-} from './naal.ts'
+} from './neram.ts'
 export { Duration, duration, isDuration } from './duration.ts'
 export type { DurationInput, DurationObject, DurationUnit } from './duration.ts'
 export type { RelativeTimeOptions } from './relative.ts'
 export type { Unit, UnitInput } from './units.ts'
-export type { MonthOf, NaalLocaleData, WeekdayOf, WeekInfo } from './locale.ts'
+export type { MonthOf, NeramLocaleData, WeekdayOf, WeekInfo } from './locale.ts'

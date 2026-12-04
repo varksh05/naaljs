@@ -31,7 +31,7 @@ function toDurationUnit(u: UnitInput | DurationUnit): DurationUnit {
   const n = normalizeUnit(u)
   switch (n) {
     case 'year': return 'years'
-    case 'quarter': throw new RangeError('naal: use months for quarter durations')
+    case 'quarter': throw new RangeError('neram: use months for quarter durations')
     case 'month': return 'months'
     case 'week':
     case 'isoWeek': return 'weeks'
@@ -46,7 +46,7 @@ function toDurationUnit(u: UnitInput | DurationUnit): DurationUnit {
 
 /**
  * An immutable length of time. Calendar units (years, months) are kept apart from exact
- * units so `naal().add(duration)` stays calendar-correct; conversions like `asDays()`
+ * units so `neram().add(duration)` stays calendar-correct; conversions like `asDays()`
  * use average lengths.
  */
 export class Duration {
@@ -63,7 +63,7 @@ export class Duration {
     } else if (typeof input === 'string') {
       const m = ISO_DURATION.exec(input.trim())
       if (!m || input.trim().toUpperCase() === 'P' || /T$/i.test(input.trim())) {
-        throw new RangeError(`naal: invalid ISO 8601 duration "${input}"`)
+        throw new RangeError(`neram: invalid ISO 8601 duration "${input}"`)
       }
       const sign = m[1] === '-' ? -1 : 1
       DURATION_UNITS.forEach((u, i) => {
@@ -83,7 +83,7 @@ export class Duration {
     this.#v = v
   }
 
-  /** False when any part is NaN or infinite, e.g. naal.duration(NaN) or the durationTo() of an invalid date. */
+  /** False when any part is NaN or infinite, e.g. neram.duration(NaN) or the durationTo() of an invalid date. */
   isValid(): boolean {
     return DURATION_UNITS.every((u) => Number.isFinite(this.#v[u]))
   }
@@ -209,7 +209,7 @@ export class Duration {
 
   /**
    * Format with tokens: Y M W D H HH m mm s ss SSS (the units of the normalized duration).
-   * `[text]` is literal. Example: naal.duration(5025000).format('H[h] mm[m]') → "1h 23m".
+   * `[text]` is literal. Example: neram.duration(5025000).format('H[h] mm[m]') → "1h 23m".
    */
   format(fmt = 'HH:mm:ss'): string {
     if (!this.isValid()) return INVALID
@@ -238,7 +238,7 @@ export class Duration {
 
   /** ISO 8601, e.g. "P1Y2M3DT4H5M6.5S". Weeks are folded into days. */
   toISOString(): string {
-    if (!this.isValid()) throw new RangeError('naal: invalid duration')
+    if (!this.isValid()) throw new RangeError('neram: invalid duration')
     const v = { ...this.#v }
     v.days += v.weeks * 7
     const values = [v.years, v.months, v.days, v.hours, v.minutes, v.seconds + v.milliseconds / 1000]

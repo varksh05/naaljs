@@ -1,5 +1,5 @@
 {
-  "name": "naaljs",
+  "name": "neramjs",
   "version": "0.1.0",
   "description": "Tiny, immutable, timezone-aware dates with a Day.js-compatible API, plus RFC 5545 recurrence rules and cron schedules in any time zone. Zero dependencies.",
   "keywords": [
@@ -24,29 +24,43 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/varksh05/naaljs.git"
+    "url": "git+https://github.com/varksh05/neramjs.git"
   },
-  "homepage": "https://github.com/varksh05/naaljs#readme",
+  "homepage": "https://github.com/varksh05/neramjs#readme",
   "bugs": {
-    "url": "https://github.com/varksh05/naaljs/issues"
+    "url": "https://github.com/varksh05/neramjs/issues"
   },
   "type": "module",
-  "main": "./dist/index.js",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "unpkg": "./dist/naal.min.js",
-  "jsdelivr": "./dist/naal.min.js",
+  "unpkg": "./dist/neram.global.js",
+  "jsdelivr": "./dist/neram.global.js",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./recur": {
-      "types": "./dist/recur/index.d.ts",
-      "default": "./dist/recur/index.js"
+      "import": {
+        "types": "./dist/recur/index.d.ts",
+        "default": "./dist/recur/index.js"
+      },
+      "require": {
+        "types": "./dist/recur/index.d.cts",
+        "default": "./dist/recur/index.cjs"
+      }
     },
-    "./min": "./dist/naal.min.js",
+    "./min": "./dist/neram.min.js",
     "./recur/min": "./dist/recur.min.js",
+    "./global": "./dist/neram.global.js",
+    "./recur/global": "./dist/neram.recur.global.js",
     "./package.json": "./package.json"
   },
   "files": [
@@ -60,8 +74,7 @@
     "node": ">=20.19"
   },
   "scripts": {
-    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
-    "build": "npm run clean && tsc -p tsconfig.json && esbuild src/index.ts --bundle --minify --format=esm --outfile=dist/naal.min.js && esbuild src/recur/index.ts --bundle --minify --format=esm --outfile=dist/recur.min.js",
+    "build": "node scripts/build.mjs",
     "test": "node scripts/run-tests.mjs",
     "test:dist": "npm run build && node scripts/run-tests.mjs --dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",

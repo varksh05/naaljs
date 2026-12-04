@@ -58,7 +58,7 @@ export function isFixedZone(zone: string): boolean {
 
 /**
  * Old zone names some runtimes still report (V8 and ICU say "Asia/Calcutta", Firefox says "Asia/Kolkata").
- * naal always uses the current IANA name, so a server and a browser store the same string.
+ * neram always uses the current IANA name, so a server and a browser store the same string.
  */
 // prettier-ignore
 const MODERN: Record<string, string> = {
@@ -92,7 +92,7 @@ const validZones = new Map<string, string>()
 /** Canonicalise a zone id, throwing RangeError for unknown zones. */
 export function normalizeZone(zone: string | undefined | null): string {
   if (zone == null || zone === 'local') return 'local'
-  if (typeof zone !== 'string' || zone.trim() === '') throw new RangeError(`naal: unknown time zone ${JSON.stringify(zone)}`)
+  if (typeof zone !== 'string' || zone.trim() === '') throw new RangeError(`neram: unknown time zone ${JSON.stringify(zone)}`)
   const cached = validZones.get(zone)
   if (cached) return cached
   let out: string
@@ -110,7 +110,7 @@ export function normalizeZone(zone: string | undefined | null): string {
         const resolved = new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone
         out = modernZoneName(resolved.toLowerCase() === zone.toLowerCase() ? resolved : zone)
       } catch {
-        throw new RangeError(`naal: unknown time zone "${zone}"`)
+        throw new RangeError(`neram: unknown time zone "${zone}"`)
       }
     }
   }

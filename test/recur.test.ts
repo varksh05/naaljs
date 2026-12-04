@@ -1,9 +1,9 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
-// NAAL_DIST=1 runs the same suite against the compiled package in dist/.
+// NERAM_DIST=1 runs the same suite against the compiled package in dist/.
 const mod: typeof import('../src/recur/index.ts') = await import(
-  process.env.NAAL_DIST ? '../dist/recur/index.js' : '../src/recur/index.ts'
+  process.env.NERAM_DIST ? '../dist/recur/index.js' : '../src/recur/index.ts'
 )
 const { rrule, cron, parseRRule } = mod
 
@@ -183,7 +183,7 @@ describe('RRULE: querying', () => {
     ])
   })
 
-  test('iterator yields Naal objects lazily', () => {
+  test('iterator yields Neram objects lazily', () => {
     let n = 0
     for (const d of weekly) {
       assert.equal(d.timezone(), IST)
