@@ -15,9 +15,9 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square" alt="License"></a>
 </p>
 
-> neramjs is a date library for JavaScript and TypeScript with the Day.js API, real time zones, every language,
-> and calendar repeat rules that give the same answer on the server and in the browser.
-> If you use Day.js, you already know how to use neramjs. *neram (நேரம்) means "time" in Tamil.*
+> neramjs is a date library for JavaScript and TypeScript with a small, chainable API, real time zones,
+> every language, and calendar repeat rules that give the same answer on the server and in the browser.
+> *neram (நேரம்) means "time" in Tamil.*
 
 ```js
 import { neram } from 'neramjs'
@@ -25,7 +25,7 @@ import { neram } from 'neramjs'
 neram('2026-12-04T09:00:00Z').tz('Asia/Kolkata').format('dddd, D MMM YYYY h:mm A') // → 'Friday, 4 Dec 2026 2:30 PM'
 ```
 
-- 🕒 **The Day.js API**, immutable and chainable
+- 🕒 **Familiar, chainable API**, immutable values
 - 🌍 **Real time zones**: every IANA zone, daylight saving handled the way Temporal does it
 - 🌐 **Every language** the runtime knows, with no locale files to import
 - 🔁 **Recurring events and cron**: RFC 5545 repeat rules (as in Google Calendar) and cron, in any zone
@@ -50,7 +50,7 @@ npm i neramjs
 ```
 
 ```cjs
-const neram = require('neramjs') // CommonJS works too: the function itself, like require('dayjs')
+const neram = require('neramjs') // CommonJS works too
 ```
 
 ```html
@@ -61,7 +61,7 @@ const neram = require('neramjs') // CommonJS works too: the function itself, lik
 
 ### API
 
-Parse, show, change and compare dates as with Day.js. Plugins such as utc, timezone and relativeTime are built in.
+Parse, show, change and compare dates. Time zones, relative time and locales are built in, with nothing to configure.
 
 ```js
 import { neram } from 'neramjs'
@@ -104,13 +104,9 @@ cron('0 9 * * MON-FRI', { tz: 'Asia/Kolkata' }).after('2026-12-04 10:00', { as: 
 [Cron](https://varksh05.github.io/neramjs/docs/cron/) ·
 [Storing rules in a database](https://varksh05.github.io/neramjs/docs/storing-rules/)
 
-### Coming from Day.js
+### More
 
-Change the import and remove the plugin imports and `dayjs.extend(...)` calls. A few behaviours differ on purpose:
-impossible dates such as `'2026-02-30'` are invalid instead of rolling over.
-
-📚 [Migrating from Day.js](https://varksh05.github.io/neramjs/docs/migrating-from-dayjs/) ·
-[Compared with other libraries](https://varksh05.github.io/neramjs/docs/comparison/) ·
+📚 [Compared with other libraries](https://varksh05.github.io/neramjs/docs/comparison/) ·
 [Performance](https://varksh05.github.io/neramjs/docs/performance/)
 
 ## Playground
