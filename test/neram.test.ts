@@ -182,6 +182,19 @@ describe('time zones', () => {
     }
   })
 
+  test("offsets read with 'longOffset' equal offsets from formatToParts, in every zone from 1800 to 2100", async () => {
+    const z: typeof import('../src/zone.ts') = await import(process.env.NERAM_DIST ? '../dist/zone.js' : '../src/zone.ts')
+    // a step of 97 days and a few seconds lands on every season and time of day; zones in 1800 have
+    // local-mean-time offsets with seconds, such as Africa/Monrovia's -00:44:30, which test the rounding
+    for (const zone of Intl.supportedValuesOf('timeZone')) {
+      for (let t = Date.UTC(1800, 0, 1); t < Date.UTC(2100, 0, 1); t += 97 * 86400000 + 12345) {
+        if (z.offsetAtUncached(t, zone) !== z.offsetFromParts(t, zone)) {
+          assert.fail(`${zone} at ${new Date(t).toISOString()}: ${z.offsetAtUncached(t, zone)} ≠ ${z.offsetFromParts(t, zone)}`)
+        }
+      }
+    }
+  })
+
   test('unknown zones throw', () => {
     assert.throws(() => neram().tz('Mars/Olympus'), RangeError)
   })

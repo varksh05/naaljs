@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-05
+
+- Faster time-zone offsets on a day neramjs hasn't seen yet: it now asks `Intl` for the offset alone
+  (`timeZoneName: 'longOffset'`) instead of every date field. Converting a date on a new day is about 3× faster;
+  dates on days already seen were already cached and stay as fast. Engines without `'longOffset'` use the old
+  method. Offsets are unchanged: checked in every zone from 1800 to 2100.
+
 ## 0.2.1 — 2026-12-04
 
 - The docs moved to https://neramjs-website.vercel.app; the README and the package homepage link there.

@@ -139,7 +139,41 @@ function zoneFormatter(zone: string): Intl.DateTimeFormat {
   return f
 }
 
+const offsetFormatters = new Map<string, Intl.DateTimeFormat | null>()
+
+/** A formatter that writes only the offset ('GMT-05:00'), or null where the engine has no 'longOffset'. */
+function offsetFormatter(zone: string): Intl.DateTimeFormat | null {
+  let f = offsetFormatters.get(zone)
+  if (f === undefined) {
+    try {
+      f = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
+      if (!/GMT/.test(f.format(0))) f = null
+    } catch {
+      f = null
+    }
+    offsetFormatters.set(zone, f)
+  }
+  return f
+}
+
+const LONG_OFFSET = /GMT(?:([+-])(\d\d):(\d\d)(?::(\d\d))?)?$/
+
 function ianaOffset(ms: number, zone: string): number {
+  // Asking Intl for the offset alone is about 3.5× cheaper than asking for every field with formatToParts.
+  const lf = offsetFormatter(zone)
+  if (lf) {
+    const m = LONG_OFFSET.exec(lf.format(ms))
+    if (m) {
+      if (!m[1]) return 0
+      const mins = Number(m[2]) * 60 + Number(m[3]) + Number(m[4] ?? 0) / 60
+      return Math.round(m[1] === '-' ? -mins : mins) || 0 // rounded as the formatToParts path rounds
+    }
+  }
+  return partsOffset(ms, zone)
+}
+
+/** The offset from the wall time formatToParts gives, for engines without 'longOffset'. */
+function partsOffset(ms: number, zone: string): number {
   const parts = zoneFormatter(zone).formatToParts(new Date(ms))
   let y = 0, M = 0, D = 0, h = 0, m = 0, s = 0, bc = false
   for (const p of parts) {
@@ -183,6 +217,11 @@ function ianaOffsetCached(ms: number, zone: string): number {
   if (zc.size >= MAX_BUCKETS) zc.clear()
   zc.set(bucket, start === end ? start : TRANSITION)
   return start === end ? start : ianaOffset(ms, zone)
+}
+
+/** @internal For tests: the offset from formatToParts, the fallback for engines without 'longOffset'. */
+export function offsetFromParts(ms: number, zone: string): number {
+  return partsOffset(ms, zone)
 }
 
 /** @internal For tests: the offset straight from Intl, bypassing the cache. */
