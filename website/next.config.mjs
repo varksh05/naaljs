@@ -8,7 +8,7 @@ const config = {
   // a package-lock.json higher up the disk would otherwise be taken as the workspace root
   turbopack: { root: import.meta.dirname },
   reactStrictMode: true,
-  // GitHub Pages serves the site under /neramjs; set NEXT_PUBLIC_BASE_PATH='' for a domain root.
+  // empty on Vercel (domain root); set NEXT_PUBLIC_BASE_PATH to serve the site under a sub-path
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
   // docs/index.html instead of docs.html, so any static host serves /docs/ without rewrites
   trailingSlash: true,

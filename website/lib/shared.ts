@@ -1,10 +1,17 @@
 import { createGetUrl } from 'fumadocs-core/source';
 
 export const appName = 'neramjs';
-/** Set by the GitHub Pages build ('/neramjs'); empty when the site is served from a domain root. */
+/** Empty when the site is served from a domain root (Vercel); set it to host under a sub-path. */
 export const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-/** Where the site lives. Switch to https://neramjs.io once the domain is set up. */
-export const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://varksh05.github.io/neramjs';
+/**
+ * Where the site lives: NEXT_PUBLIC_SITE_URL if set, else the Vercel project's production domain
+ * (Vercel sets NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL for Next.js builds, e.g. 'neramjs.vercel.app').
+ */
+export const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
+    : 'http://localhost:3000');
 export const docsRoute = '/docs';
 export const docsImageRoute = '/og/docs';
 
