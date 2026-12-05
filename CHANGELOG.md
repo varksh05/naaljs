@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.7 — 2026-12-05
+
+- README: badges with 4px corners instead of 6px. No code changes.
+
 ## 0.2.6 — 2026-12-05
 
 - README: badges with small rounded corners (Badgely's new `radius` option) instead of full pills.
