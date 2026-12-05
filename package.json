@@ -1,6 +1,6 @@
 {
   "name": "neramjs",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Tiny, immutable, timezone-aware dates with a Day.js-compatible API, plus RFC 5545 recurrence rules and cron schedules in any time zone. Zero dependencies.",
   "keywords": [
     "date",

@@ -10,15 +10,15 @@
 <p align="center">Dates, time zones and recurring events for JavaScript. <b>One import.</b></p>
 
 <p align="center">
-  <a href="https://github.com/varksh05/neramjs"><img src="https://badgely.dev/github/star/varksh05/neramjs?animate&theme=light" alt="Star neramjs on GitHub"></a>
+  <a href="https://github.com/varksh05/neramjs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/github/star/varksh05/neramjs?animate&theme=dark"><img src="https://badgely.dev/github/star/varksh05/neramjs?animate&theme=light" alt="Star neramjs on GitHub"></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/v/neramjs?theme=light&radius=4" alt="npm version"></a>
-  <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml"><img src="https://badgely.dev/github/actions/varksh05/neramjs/ci.yml?label=tests&theme=light&radius=4" alt="Tests"></a>
-  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/types/neramjs?theme=light&radius=4" alt="TypeScript types included"></a>
-  <a href="https://neramjs-website.vercel.app/"><img src="https://badgely.dev/badge/docs-neramjs--website.vercel.app-FF6A13?icon=book-open&theme=light&radius=4" alt="Docs"></a>
-  <a href="./LICENSE"><img src="https://badgely.dev/github/license/varksh05/neramjs?theme=light&radius=4" alt="License: MIT"></a>
+  <a href="https://www.npmjs.com/package/neramjs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/npm/v/neramjs?theme=dark&radius=4"><img src="https://badgely.dev/npm/v/neramjs?theme=light&radius=4" alt="npm version"></picture></a>
+  <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/github/actions/varksh05/neramjs/ci.yml?label=tests&theme=dark&radius=4"><img src="https://badgely.dev/github/actions/varksh05/neramjs/ci.yml?label=tests&theme=light&radius=4" alt="Tests"></picture></a>
+  <a href="https://www.npmjs.com/package/neramjs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/npm/types/neramjs?theme=dark&radius=4"><img src="https://badgely.dev/npm/types/neramjs?theme=light&radius=4" alt="TypeScript types included"></picture></a>
+  <a href="https://neramjs-website.vercel.app/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/badge/docs-neramjs--website.vercel.app-FF6A13?icon=book-open&theme=dark&radius=4"><img src="https://badgely.dev/badge/docs-neramjs--website.vercel.app-FF6A13?icon=book-open&theme=light&radius=4" alt="Docs"></picture></a>
+  <a href="./LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://badgely.dev/github/license/varksh05/neramjs?theme=dark&radius=4"><img src="https://badgely.dev/github/license/varksh05/neramjs?theme=light&radius=4" alt="License: MIT"></picture></a>
 </p>
 
 <p align="center">

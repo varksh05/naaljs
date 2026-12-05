@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.8 — 2026-12-05
+
+- README: each badge has a dark version for GitHub's dark theme, like the logo and the browser grid.
+  npm shows the light ones. No code changes.
+
 ## 0.2.7 — 2026-12-05
 
 - README: badges with 4px corners instead of 6px. No code changes.
