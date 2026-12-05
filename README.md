@@ -10,15 +10,15 @@
 <p align="center">Dates, time zones and recurring events for JavaScript. <b>One import.</b></p>
 
 <p align="center">
-  <a href="https://github.com/varksh05/neramjs"><img src="https://badgely.dev/github/star/varksh05/neramjs?animate" alt="Star neramjs on GitHub"></a>
+  <a href="https://github.com/varksh05/neramjs"><img src="https://badgely.dev/github/star/varksh05/neramjs?animate&theme=light" alt="Star neramjs on GitHub"></a>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/v/neramjs" alt="npm version"></a>
-  <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml"><img src="https://badgely.dev/github/actions/varksh05/neramjs/ci.yml?label=tests" alt="Tests"></a>
-  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/types/neramjs" alt="TypeScript types included"></a>
-  <a href="https://neramjs-website.vercel.app/"><img src="https://badgely.dev/badge/docs-neramjs--website.vercel.app-FF6A13?icon=book-open" alt="Docs"></a>
-  <a href="./LICENSE"><img src="https://badgely.dev/github/license/varksh05/neramjs" alt="License: MIT"></a>
+  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/v/neramjs?theme=light" alt="npm version"></a>
+  <a href="https://github.com/varksh05/neramjs/actions/workflows/ci.yml"><img src="https://badgely.dev/github/actions/varksh05/neramjs/ci.yml?label=tests&theme=light" alt="Tests"></a>
+  <a href="https://www.npmjs.com/package/neramjs"><img src="https://badgely.dev/npm/types/neramjs?theme=light" alt="TypeScript types included"></a>
+  <a href="https://neramjs-website.vercel.app/"><img src="https://badgely.dev/badge/docs-neramjs--website.vercel.app-FF6A13?icon=book-open&theme=light" alt="Docs"></a>
+  <a href="./LICENSE"><img src="https://badgely.dev/github/license/varksh05/neramjs?theme=light" alt="License: MIT"></a>
 </p>
 
 <p align="center">

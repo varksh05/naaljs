@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.5 — 2026-12-05
+
+- README: the Badgely badges use their light theme everywhere, so they match npm's light page even when the
+  reader's system is in dark mode. No code changes.
+
 ## 0.2.4 — 2026-12-05
 
 - README: badges from [Badgely.dev](https://badgely.dev) (npm version, tests, TypeScript types, docs, license and a
