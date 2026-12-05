@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4 — 2026-12-05
+
+- README: badges from [Badgely.dev](https://badgely.dev) (npm version, tests, TypeScript types, docs, license and a
+  Star on GitHub button), replacing the Shields.io ones. No code changes.
+
 ## 0.2.3 — 2026-12-05
 
 - README: the full word நேரம். as the logo, and a grid of supported browsers and Node versions.
