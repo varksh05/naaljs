@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6 — 2026-12-05
+
+- README: badges with small rounded corners (Badgely's new `radius` option) instead of full pills.
+  No code changes.
+
 ## 0.2.5 — 2026-12-05
 
 - README: the Badgely badges use their light theme everywhere, so they match npm's light page even when the
